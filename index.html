@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>이너피스 InnerPeace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#0d121b;--ink2:#111824;--iron:#3d4a5c;--iron2:#5d6d84;--ice:#7ee0ff;--gold:#ffd65c;--txt:#e3eaf5;--dim:#93a3b8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05080d;color:var(--txt);font:15px/1.5 'Noto Sans KR',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:relative;width:min(100vw,430px);height:100dvh;margin:0 auto;overflow:hidden;background:var(--ink)}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+.title{font-family:'Song Myung',serif;font-weight:400}
+.btn{min-height:48px;padding:0 16px;border:2px solid var(--iron2);background:#151d2a;font-weight:700;font-size:15px}
+.btn.pri{background:linear-gradient(#5aa9dc,#2d6ea3);border-color:#9fdcff;color:#06121f}
+.btn.gold{background:linear-gradient(#ffd66a,#d0902a);border-color:#ffe9a8;color:#2a1a04}
+.btn:disabled{opacity:.4;cursor:default}
+.plate{background:var(--ink2);border:2px solid var(--iron)}
+.hdr{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;background:linear-gradient(#222d3e,#141b27);border-bottom:2px solid var(--iron);box-shadow:inset 0 -1px 0 var(--iron2)}
+.hdr h2{margin:0;font-family:'Song Myung',serif;font-weight:400;font-size:23px;color:#bfe9ff;flex:1}
+.sq{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--iron2);background:transparent;font-size:18px}
+.small{font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="app">
+<style>
+#s-title{background:#0d121b}
+#s-title .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;opacity:.8}
+#s-title .shade{position:absolute;inset:0;background:linear-gradient(rgba(13,18,27,.15),rgba(13,18,27,.2) 35%,rgba(13,18,27,.94) 78%)}
+#s-title .logo{position:relative;margin-top:11dvh;display:flex;flex-direction:column;align-items:center}
+#s-title .em{width:168px;height:168px;image-rendering:pixelated;filter:drop-shadow(0 0 14px rgba(126,224,255,.7));animation:float 4s ease-in-out infinite}
+#s-title .wm{width:min(90%,374px);image-rendering:pixelated;filter:drop-shadow(0 0 10px rgba(255,200,80,.5))}
+#s-title .kr{margin-top:8px;font-family:'Song Myung',serif;font-size:24px;letter-spacing:6px;color:#fff4d6;text-shadow:0 2px 0 #3a2410,0 0 12px rgba(255,200,80,.6)}
+#s-title .tag{font-size:13px;color:#dbe8f5;text-shadow:0 1px 0 #0b1220}
+#s-title .go{position:absolute;left:24px;right:24px;bottom:max(36px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+@keyframes float{50%{transform:translateY(-6px)}}
+</style>
+<section id="s-title" class="screen on" aria-label="시작 화면">
+<canvas class="bg" id="title-bg" aria-hidden="true"></canvas>
+<div class="shade"></div>
+<div class="logo">
+<canvas class="em" id="t-em" role="img" aria-label="이너피스 문장"></canvas>
+<canvas class="wm" id="t-wm" role="img" aria-label="INNERPEACE"></canvas>
+<div class="kr">이너피스</div>
+<div class="tag">합성으로 완성하는 나만의 전설 무기</div>
+</div>
+<div class="go">
+<button class="btn pri" id="b-start" style="height:56px;font-size:17px">게임 시작</button>
+<div class="small" style="text-align:center;color:#b3c1d4">링크를 받은 친구와 같은 맵에서 함께해요 · 캐릭터는 이 기기에 저장돼요</div>
+</div>
+</section>
+<style>
+#s-select{background:linear-gradient(#16304a,#0d121b 60%)}
+.slot{display:flex;align-items:center;gap:14px;padding:12px;margin:0 16px;text-align:left;background:var(--ink2);border:2px solid var(--iron);min-height:110px}
+.slot.sel{border-color:var(--ice);box-shadow:0 0 14px rgba(126,224,255,.35);background:#13263a}
+.slot.empty{justify-content:center;flex-direction:column;gap:2px;border-style:dashed;border-color:var(--iron2);background:transparent;color:#b3c1d4}
+.slot canvas{width:72px;height:84px;image-rendering:pixelated;flex:none;background:#0a0f17;border:2px solid var(--iron);padding:4px}
+</style>
+<section id="s-select" class="screen" aria-label="캐릭터 고르기">
+<div style="padding:28px 16px 12px;text-align:center"><div class="title" style="font-size:26px">캐릭터 고르기</div><div class="small" id="sel-count"></div></div>
+<div id="slots" style="flex:1;display:flex;flex-direction:column;gap:12px;overflow:auto"></div>
+<div style="display:flex;gap:8px;padding:10px 16px max(18px,env(safe-area-inset-bottom))">
+<button class="btn" id="b-del" style="width:96px">삭제</button>
+<button class="btn pri" id="b-play" style="flex:1;height:56px;font-size:17px">게임 시작</button>
+</div>
+</section>
+<style>
+#s-create{background:linear-gradient(#16304a,#0d121b 46%)}
+#s-create .body{flex:1;overflow:auto;padding:0 14px 8px;display:flex;flex-direction:column;gap:12px}
+.lab{font-size:12px;color:var(--dim);font-weight:700}
+.jobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.job{height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--ink2);border:2px solid var(--iron);padding:0}
+.job.on,.chip.on{border-color:var(--ice);background:#13263a;box-shadow:0 0 12px rgba(126,224,255,.3)}
+.job canvas{width:36px;height:42px;image-rendering:pixelated}
+.sws{display:flex;gap:8px;align-items:center}
+.sw{width:34px;height:34px;border:2px solid #0b1220;padding:0}
+.sw.on{border:3px solid #fff;box-shadow:0 0 0 2px var(--ice)}
+.stats5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.stats5 div{display:flex;flex-direction:column;align-items:center;padding:4px 0;background:#0a0f17;border:1px solid #2a3647;font-size:10px;color:var(--dim)}
+.stats5 b{font-size:14px;color:var(--txt)}
+#c-name{flex:1;height:46px;padding:0 12px;background:#0a0f17;border:2px solid var(--ice);color:var(--txt);font:16px 'Noto Sans KR',sans-serif}
+</style>
+<section id="s-create" class="screen" aria-label="캐릭터 만들기">
+<div class="hdr"><button class="sq" id="b-create-back" aria-label="뒤로">←</button><h2>캐릭터 만들기</h2></div>
+<div class="body">
+<div style="position:relative;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end">
+<div style="position:absolute;bottom:28px;width:130px;height:18px;border-radius:50%;background:#2f5a3a;border:2px solid #1c241e"></div>
+<canvas id="c-prev" width="12" height="14" style="position:relative;width:96px;height:112px;image-rendering:pixelated;margin-bottom:10px;filter:drop-shadow(0 0 10px rgba(126,224,255,.45))"></canvas>
+<span id="c-jobline" style="position:relative;font-size:12px;color:#bfe9ff;font-weight:700"></span>
+</div>
+<div><div class="lab">1. 직업</div><div class="jobs" id="c-jobs"></div><div class="small" id="c-desc" style="margin:6px 0"></div><div class="stats5" id="c-stats"></div></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div class="lab">2. 외형</div>
+<div class="sws"><span style="width:50px;font-size:13px">머리색</span><span id="c-hair" class="sws"></span></div>
+<div class="sws"><span style="width:50px;font-size:13px">옷 색</span><span id="c-cloth" class="sws"></span></div>
+</div>
+<div><label class="lab" for="c-name">3. 이름</label>
+<div style="display:flex;gap:6px;margin-top:4px"><input id="c-name" maxlength="8" autocomplete="off"><button class="btn" id="b-rand" style="width:70px;padding:0">🎲 랜덤</button></div>
+<div class="small" id="c-name-msg" style="margin-top:4px">2 ~ 8자</div></div>
+</div>
+<div style="padding:10px 14px max(18px,env(safe-area-inset-bottom))"><button class="btn pri" id="b-make" style="width:100%;height:56px;font-size:17px">만들기 완료 · 광장으로</button></div>
+</section>
+<style>
+#s-game{background:#000}
+#cv{position:absolute;inset:0;touch-action:none}
+.hud{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));width:min(232px,60%);display:flex;gap:8px;align-items:center;padding:7px;background:rgba(13,18,27,.86);border:2px solid var(--iron);box-shadow:inset 0 1px 0 var(--iron2);pointer-events:none}
+.hud canvas{width:48px;height:48px;flex:none;image-rendering:pixelated;background:#2e5c3a;border:2px solid var(--iron2)}
+.bar{height:10px;background:#070b11;border:1px solid #0b1220;position:relative}
+.bar i{display:block;height:100%}
+.bar span{position:absolute;inset:0;font-size:8px;line-height:9px;text-align:center;font-weight:700;color:#fff;text-shadow:0 0 2px #000}
+#mm-btn{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));width:86px;padding:3px;background:rgba(13,18,27,.86);border:2px solid var(--iron)}
+#mm{display:block;width:76px;height:76px;image-rendering:pixelated}
+.pill{position:absolute;left:50%;transform:translateX(-50%);top:calc(84px + env(safe-area-inset-top));padding:4px 12px;background:rgba(13,18,27,.82);border:2px solid var(--iron);font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+.chips{position:absolute;right:10px;top:calc(116px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none}
+.chips span{font-size:10px;font-weight:700;padding:1px 6px;background:rgba(13,18,27,.8);color:#fff}
+#bossbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(156px + env(safe-area-inset-top));width:62%;display:none;pointer-events:none}
+#bossbar .bar{height:12px;border:2px solid #e8b33a}
+#bossbar b{display:block;text-align:center;font-size:12px;color:var(--gold);text-shadow:0 1px 0 #000}
+#logbox{position:absolute;left:56px;bottom:calc(196px + env(safe-area-inset-bottom));width:min(250px,64%);display:flex;flex-direction:column;gap:2px;pointer-events:none}
+#logbox div{font-size:11.5px;line-height:1.4;padding:2px 7px;background:rgba(13,18,27,.66);transition:opacity .6s}
+#joyzone{position:absolute;left:0;bottom:0;width:58%;height:42%;touch-action:none}
+#joy{position:absolute;width:104px;height:104px;border-radius:50%;background:rgba(13,18,27,.4);border:2px solid rgba(227,234,245,.45);display:flex;align-items:center;justify-content:center;pointer-events:none;left:22px;bottom:calc(84px + env(safe-area-inset-bottom))}
+#joy i{width:44px;height:44px;border-radius:50%;background:rgba(227,234,245,.75);border:2px solid #0b1220}
+#atk{position:absolute;right:20px;bottom:calc(84px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:linear-gradient(#5aa9dc,#2d6ea3);border:3px solid #0b1220;box-shadow:inset 0 2px 0 #9fdcff;color:#06121f;font-weight:900;font-size:15px;touch-action:none}
+#atk.portal{background:linear-gradient(#ffb070,#d0602a);box-shadow:inset 0 2px 0 #ffd8b0}
+.skb{position:absolute;width:54px;height:54px;border-radius:50%;background:#151d2a;border:2px solid var(--iron2);color:#bff0ff;font-size:11px;font-weight:900;padding:0;overflow:hidden;touch-action:none}
+.skb .cd{position:absolute;inset:0;border-radius:50%}
+.skb .t{position:relative}
+.skb.lock{color:#5d6d84}
+nav.bot{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;padding:6px 8px max(8px,env(safe-area-inset-bottom));background:linear-gradient(#141b27,#0d121b);border-top:2px solid var(--iron)}
+nav.bot button{flex:1;height:48px;background:#151d2a;border:2px solid var(--iron2);font-size:12px;font-weight:700;position:relative;padding:0}
+nav.bot .wpn{flex:none;width:48px;display:flex;align-items:center;justify-content:center}
+nav.bot .badge{position:absolute;top:-8px;right:-4px;min-width:18px;height:18px;padding:0 3px;background:var(--ice);color:#06121f;font-size:10px;line-height:15px;border:2px solid #0b1220}
+#b-auto{font-family:ui-monospace,monospace;letter-spacing:1px;color:var(--ice);border-color:var(--ice)}
+#b-auto.on{background:linear-gradient(#5aa9dc,#2d6ea3);color:#06121f;border-color:#9fdcff;box-shadow:0 0 12px rgba(126,224,255,.6)}
+#b-auto:disabled{color:#5d6d84;border-color:var(--iron);background:#151d2a;box-shadow:none}
+#b-menu{position:absolute;right:10px;top:calc(178px + env(safe-area-inset-top));width:44px;height:44px;background:rgba(13,18,27,.82);border:2px solid var(--iron);font-size:18px}
+#b-chat{position:absolute;left:10px;bottom:calc(196px + env(safe-area-inset-bottom));width:40px;height:40px;background:rgba(13,18,27,.82);border:2px solid var(--iron2);font-size:17px;padding:0;z-index:3}
+#chatbar{position:absolute;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:none;gap:6px;padding:6px 8px;background:#0d121b;border-top:2px solid var(--ice);z-index:6}
+#chat-in{flex:1;height:44px;padding:0 10px;background:#0a0f17;border:2px solid var(--iron2);color:var(--txt);font:16px 'Noto Sans KR',sans-serif;user-select:text;-webkit-user-select:text}
+#toast{position:absolute;left:50%;top:38%;transform:translateX(-50%);padding:8px 16px;background:rgba(13,18,27,.92);border:2px solid var(--ice);font-weight:700;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30}
+#death{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;background:rgba(40,0,0,.55);z-index:25;text-align:center}
+</style>
+<section id="s-game" class="screen" aria-label="게임">
+<canvas id="cv"></canvas>
+<div class="hud" aria-live="off">
+<canvas id="face" width="12" height="8"></canvas>
+<div style="flex:1;display:flex;flex-direction:column;gap:3px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><b id="h-name" style="font-size:13px"></b><span id="h-lv" style="font-size:11px;font-weight:900;color:#bfe9ff"></span></div>
+<div class="bar"><i id="h-hp" style="background:#6fdc8c;box-shadow:inset 0 -2px 0 #3fa860"></i><span id="h-hpt"></span></div>
+<div class="bar"><i id="h-mp" style="background:#6cc4ff;box-shadow:inset 0 -2px 0 #3f8fd0"></i><span id="h-mpt"></span></div>
+<div class="bar" style="height:5px"><i id="h-xp" style="background:#e6d38a"></i></div>
+</div>
+</div>
+<button id="mm-btn" aria-label="월드맵 열기"><canvas id="mm" width="152" height="152"></canvas><span style="display:block;font-size:10px;font-weight:700;color:var(--ice)">지도 ▸</span></button>
+<div class="pill" id="pill"></div>
+<div class="chips"><span id="chip-net"></span><span id="chip-mode"></span><span id="chip-bonus" style="background:rgba(60,120,40,.85)"></span></div>
+<div id="bossbar"><b id="boss-name"></b><div class="bar"><i id="boss-hp" style="background:linear-gradient(#ffd65c,#e8902a)"></i></div></div>
+<button id="b-menu" aria-label="메뉴">⚙</button>
+<div id="logbox" aria-live="polite"></div>
+<div id="joyzone"></div>
+<button id="b-chat" aria-label="채팅">💬</button>
+<div id="chatbar"><input id="chat-in" maxlength="60" placeholder="친구에게 한마디 (엔터로 보내기)" autocomplete="off"><button class="btn pri" id="chat-send" style="min-height:44px;padding:0 12px">보내기</button><button class="sq" id="chat-x" aria-label="채팅 닫기" style="background:#151d2a">✕</button></div>
+<div id="joy"><i id="joy-k"></i></div>
+<button id="atk" aria-label="공격">공격</button>
+<button class="skb" data-sk="0" style="right:118px;bottom:calc(82px + env(safe-area-inset-bottom))"><span class="cd"></span><span class="t"></span></button>
+<button class="skb" data-sk="1" style="right:108px;bottom:calc(146px + env(safe-area-inset-bottom))"><span class="cd"></span><span class="t"></span></button>
+<button class="skb" data-sk="2" style="right:52px;bottom:calc(180px + env(safe-area-inset-bottom))"><span class="cd"></span><span class="t"></span></button>
+<nav class="bot">
+<button class="wpn" id="b-wpn" aria-label="장착 무기 보기"></button>
+<button id="b-bag">가방<span class="badge" id="bag-n"></span></button>
+<button id="b-forge">합성</button>
+<button id="b-stat">스탯<span class="badge" id="pts-n" style="display:none"></span></button>
+<button id="b-auto" aria-pressed="false">AUTO</button>
+</nav>
+<div id="death"><div class="title" style="font-size:28px">쓰러졌어요</div><div class="small" style="color:#ffd0d0">잠시 후 이너피스 광장에서 다시 일어나요</div></div>
+</section>
+<style>
+#sheet{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;background:var(--ink)}
+#sheet.on{display:flex}
+#sheet .body{flex:1;overflow:auto;padding:12px 12px max(20px,env(safe-area-inset-bottom))}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.cell{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center;background:#0f151f;border:2px solid var(--iron);padding:0}
+.cell .tl{position:absolute;left:2px;top:0;font-size:9px;font-weight:900}
+.cell .eq{position:absolute;right:2px;top:0;font-size:9px;font-weight:900;color:var(--ice)}
+.cell .dots{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:center;gap:2px}
+.cell .dots i{width:4px;height:4px;background:var(--txt)}
+.cell.other{opacity:.5}
+.cell.pick{box-shadow:0 0 0 2px var(--ice),0 0 12px rgba(126,224,255,.6)}
+.card{padding:14px;background:linear-gradient(#1a2333,#111824);border:2px solid var(--iron);display:flex;flex-direction:column;gap:10px}
+.kv{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px solid #1f2a3a}
+.kv b{color:#9fd4ff}
+.row{display:flex;gap:8px;align-items:center}
+.zone{padding:10px;border:2px solid var(--iron);background:var(--ink2);display:flex;flex-direction:column;gap:8px}
+.area{flex:1;min-height:58px;padding:6px 8px;text-align:left;background:#0f151f;border:2px solid var(--iron2);display:flex;flex-direction:column}
+.stat{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--ink2);border:2px solid var(--iron)}
+.stat .plus{width:44px;height:40px;background:#151d2a;border:2px solid var(--ice);color:var(--ice);font-weight:900;font-size:18px}
+.forge-fire{height:150px;position:relative;background:radial-gradient(ellipse at 50% 62%,rgba(126,224,255,.55),rgba(74,168,232,.18) 40%,transparent 70%),#0a0f17;border:2px solid var(--iron);display:flex;align-items:center;justify-content:center;gap:40px}
+.forge-fire.hit{animation:forgehit .9s}
+@keyframes forgehit{0%,100%{filter:none}15%{filter:brightness(3)}30%{filter:brightness(1.3)}45%{filter:brightness(2.4)}}
+.fslot{width:84px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(10,15,23,.9);border:2px dashed var(--iron2);font-size:10px;text-align:center;padding:2px}
+</style>
+<section id="sheet" aria-modal="true" role="dialog">
+<div class="hdr"><button class="sq" id="sh-back" aria-label="닫기">←</button><h2 id="sh-title"></h2><span id="sh-extra"></span></div>
+<div class="body" id="sh-body"></div>
+</section>
+<div id="toast" role="status"></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="a.js"></script>
+<script src="b.js"></script>
+<script src="f.js"></script>
+<script src="c.js"></script>
+<script src="d.js"></script>
+</body>
+</html>
