@@ -248,7 +248,7 @@ function mythEnhance() {
   ③ 자리비움 확인: 사냥 시간 30~40분마다 + 의심될 때, 30초 안에 맞는 슬라임을 못 누르면 적발
   ④ 적발 기록은 랭킹 줄(rank/{key}/mc)에 남김 · ⑤ 버전 체크 + 강제 새로고침
 ==================================================================================== */
-const VER = '2026-12-17c';
+const VER = '2026-12-17d';
 /* config.json 값 읽기 (j.js가 window.CFG를 채움 · 없거나 잘못되면 기본값) */
 const cfgN = (g, k, d) => { const c = window.CFG && CFG[g], v = c && c[k]; return typeof v === 'number' && isFinite(v) && v >= 0 ? v : d; };
 const manualGap = () => { const a = cfgN('gm', 'manualMinMin', 8), b = Math.max(a, cfgN('gm', 'manualMaxMin', 12)); return (a + Math.random() * (b - a)) * 60; };

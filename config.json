@@ -30,7 +30,6 @@
     "otherMatBoss": 1,
     "accRate": 0.1,
     "rareRate": 0.01,
-    "rareIVShare": 0.25,
     "pressure": {
       "every": 4.5,
       "range": 350,
@@ -42,7 +41,7 @@
   "drop": {
     "rareOnlyMinLv": 100,
     "bossRare": 1,
-    "bossRareIVShare": 0.5,
+    "rareTierWeights": [25, 25, 25, 25],
     "excludeZones": ["tower", "trial"],
     "includeAreas": ["dg"]
   },

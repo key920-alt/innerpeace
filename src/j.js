@@ -13,11 +13,11 @@ window.CFG = {
     minLv: 120,
     xk: { o1: 1.8, o2: 2.0, o3: 2.3, o4: 2.6 },
     bossGold: 10000, mobGoldPerLv: 3, stoneRate: 0.03, pearlRate: 0.02, pearlBoss: 3, otherMatBoss: 1, accRate: 0.1,
-    rareRate: 0.01, rareIVShare: 0.25,
+    rareRate: 0.01,
     pressure: { every: 4.5, range: 350, radius: 55, delay: 1.0, dmg: 1.2 },
   },
   /* 최고 레벨 100 이상 사냥터·던전(탑·전직의 시련 제외): 일반 장비 없음, 레어만. 보스의 일반 무기 → 레어 */
-  drop: { rareOnlyMinLv: 100, bossRare: 1, bossRareIVShare: 0.5, excludeZones: ['tower', 'trial'], includeAreas: ['dg'] },
+  drop: { rareOnlyMinLv: 100, bossRare: 1, rareTierWeights: [25, 25, 25, 25], excludeZones: ['tower', 'trial'], includeAreas: ['dg'] },
   optRoll: { core: 60, sub: 30, other: 10, boostMax: 15 },
   jobOpts: {
     bow: { core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
@@ -425,8 +425,14 @@ const OCX = { prT: 3, bub: [] };
 }
 /* 보상 · 드랍 */
 {
-  const rare = (x, y, boss, fixed) => {
-    const O = CFG.ocean, ri = fixed || (Math.random() < (boss ? CFG.drop.bossRareIVShare : O.rareIVShare) ? 4 : 3), type = JOBS[CH.job].weapon;
+  /* 레어 차수: config drop.rareTierWeights = [Ⅰ, Ⅱ, Ⅲ, Ⅳ] 비율 */
+  const rareTier = () => {
+    const w = (CFG.drop.rareTierWeights || []).slice(0, 4).map(v => (typeof v === 'number' && v > 0 ? v : 0)), t = w.reduce((a, b) => a + b, 0);
+    if (!t) return 1 + Math.floor(Math.random() * 4);
+    let r = Math.random() * t; for (let i = 0; i < 4; i++) { if ((r -= w[i]) < 0) return i + 1; } return 4;
+  };
+  const rare = (x, y, boss) => {
+    const ri = rareTier(), type = JOBS[CH.job].weapon;
     const o = mergeOpts({ o: rollOptsFit(type, 2 * ri - 1, rollCount(boss)) }, { o: rollOptsFit(type, 2 * ri, rollCount(boss)) });
     const it = makeItem(CH, type, 'r', ri, o);
     W.drops.push({ x: x + Math.random() * 20 - 10, y: y + Math.random() * 10, it, t: 0, life: 180, n: 4, rare: true });
@@ -439,8 +445,7 @@ const OCX = { prT: 3, bub: [] };
     const D = CFG.drop, A = W && W.area, z = A && A.zone && A.zone.id, ref = A && A.lv ? A.lv[1] : 0;   /* 사냥터·던전의 최고 레벨 기준 */
     const inc = A && (D.includeAreas || []).includes(A.id);   /* 목록에 넣은 곳(던전 1층 등)은 레벨과 상관없이 레어만 */
     if (OCX.kLv > 0 && (inc || ref >= D.rareOnlyMinLv) && !(D.excludeZones || []).includes(z)) {
-      /* 목록 지역 보스: 원래 주던 무기 차수에 맞춘 레어 (5·6차 → 레어Ⅲ, 7·8차 → 레어Ⅳ) */
-      if (boss && D.bossRare && CH) rare(x, y, true, inc && home && home.tiers ? Math.max(1, Math.min(4, Math.ceil(home.tiers[1] / 2))) : 0);
+      if (boss && D.bossRare && CH) rare(x, y, true);
       return;
     }
     return baseDI(x, y, boss, home);
