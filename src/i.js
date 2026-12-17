@@ -248,7 +248,10 @@ function mythEnhance() {
   ③ 자리비움 확인: 사냥 시간 30~40분마다 + 의심될 때, 30초 안에 맞는 슬라임을 못 누르면 적발
   ④ 적발 기록은 랭킹 줄(rank/{key}/mc)에 남김 · ⑤ 버전 체크 + 강제 새로고침
 ==================================================================================== */
-const VER = '2026-12-14i';
+const VER = '2026-12-17a';
+/* config.json 값 읽기 (j.js가 window.CFG를 채움 · 없거나 잘못되면 기본값) */
+const cfgN = (g, k, d) => { const c = window.CFG && CFG[g], v = c && c[k]; return typeof v === 'number' && isFinite(v) && v >= 0 ? v : d; };
+const manualGap = () => { const a = cfgN('gm', 'manualMinMin', 8), b = Math.max(a, cfgN('gm', 'manualMaxMin', 12)); return (a + Math.random() * (b - a)) * 60; };
 const MAC = { FREEZE: 10, DAY: 864e5, plazaT: 0, moved: false, streak: 0, lastId: null, hunt: 0, next: 0, afk: null, ok: false, tried: false };
 const macState = () => { const m = store.mac && typeof store.mac === 'object' ? store.mac : (store.mac = { n: 0, until: 0, t: 0, why: '' }); return m; };
 const banLeft = () => Math.max(0, (macState().until || 0) - Date.now());
@@ -318,7 +321,7 @@ setInterval(() => {
     if (prev === 'plaza' && !W.isPlaza) {
       const stay = (Date.now() - MAC.plazaT) / 1000;
       MAC.streak = !MAC.moved && stay >= 5 ? MAC.streak + 1 : 0;
-      if (MAC.streak >= 3) { MAC.streak = 0; setTimeout(() => gmCheck(true), 2500 + Math.random() * 4000); }
+      if (MAC.streak >= cfgN('gm', 'plazaStreak', 3)) { MAC.streak = 0; setTimeout(() => gmCheck(true), 2500 + Math.random() * 4000); }
     }
     if (W.isPlaza) { MAC.plazaT = Date.now(); MAC.moved = false; }
   }
@@ -327,8 +330,8 @@ setInterval(() => {
      수동 플레이(autoMode OFF)는 약 10분에 한 번 관리자가 와서 확인 — 대답만 하면 통과. */
   if (!autoMode && !gmPending() && banLeft() <= 0) {
     MAC.manual = (MAC.manual || 0) + 0.5;
-    if (!MAC.mnext) MAC.mnext = (8 + Math.random() * 4) * 60;
-    if (MAC.manual >= MAC.mnext) { MAC.manual = 0; MAC.mnext = (8 + Math.random() * 4) * 60; gmCheck(false); }
+    if (!MAC.mnext) MAC.mnext = manualGap();
+    if (MAC.manual >= MAC.mnext) { MAC.manual = 0; MAC.mnext = manualGap(); gmCheck(false); }
   }
 }, 500);
 const AFK_SL = [['slimeG', '초록'], ['slimeB', '파란'], ['slimeR', '빨간'], ['slimeV', '보라']];
@@ -604,7 +607,7 @@ const DG3_MAT = { rayking: 'dust', commander: 'shard', titan: 'pearl', devourer:
     if (!W || W.id !== 'dg3' || m.remote) return;
     if (m.mini) { const tm = W.timers, rt = tm[tm.length - 2]; if (rt && rt.t > 5) { tm.splice(tm.length - 2, 1); W.pendingSpawn--; } return; }
     if (m.dg3) {
-      ECON.addGold(8000); addMat(DG3_MAT[m.key], 3);
+      ECON.addGold(cfgN('dg3', 'gold', 8000)); addMat(DG3_MAT[m.key], cfgN('dg3', 'mats', 3));
       store.wstones = (store.wstones | 0) + 1; log('💎 무기 강화석을 주웠어요!', 'gold');
     }
   };
@@ -655,7 +658,7 @@ document.addEventListener('pointerdown', e => { if (e.isTrusted) HUMAN.tap = Dat
 document.addEventListener('keydown', e => { if (e.isTrusted) HUMAN.tap = Date.now(); }, { capture: true });
 function autoOnlySignal() {
   if (!CH || !running || !W || W.isPlaza || P.dead || gmPending() || banLeft() > 0) return;
-  if (Date.now() - HUMAN.tap < 4000) return;              /* 최근에 진짜 터치가 있었으면 사람 → 통과 */
+  if (Date.now() - HUMAN.tap < cfgN('gm', 'touchGraceMs', 4000)) return;              /* 최근에 진짜 터치가 있었으면 사람 → 통과 */
   gmCheck(true);                                          /* 터치 없이 오토가 못 하는 행동 → 관리자 즉시 출동 */
 }
 {
@@ -673,3 +676,5 @@ function autoOnlySignal() {
     }
   } catch (e) {}
 }
+/* 12/17: 설정(config.json) + 바다 지역은 j.js */
+{ const s = document.createElement('script'); s.src = 'j.js?v=' + VER; document.body.appendChild(s); }

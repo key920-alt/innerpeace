@@ -1,10 +1,11 @@
 'use strict';
-const MAX_LV = 120;
+const MAX_LV = 140;   /* 12/17: 만렙 140 (121~130: Lv119 필요량 x1.5, 131~140: x2 — config.json xp) */
 {
 const baseNeed = F.needExp;
 const n80 = L => Math.round(baseNeed(L) * 1.03 ** (L - 79));
 const N99 = n80(99);
-F.needExp = L => L >= MAX_LV ? Infinity : L >= 100 ? Math.round(N99 * 2 * 1.1 ** (L - 100)) : L >= 80 ? n80(L) : baseNeed(L);
+const N119 = Math.round(N99 * 2 * 1.1 ** 19), xpk = hi => { const c = window.CFG && CFG.xp; return hi ? (c && c.lv131_140 > 0 ? c.lv131_140 : 2) : (c && c.lv121_130 > 0 ? c.lv121_130 : 1.5); };
+F.needExp = L => L >= MAX_LV ? Infinity : L >= 120 ? Math.round(N119 * xpk(L >= 130)) : L >= 100 ? Math.round(N99 * 2 * 1.1 ** (L - 100)) : L >= 80 ? n80(L) : baseNeed(L);
 const baseGain = gainExp;
 gainExp = v => { if (CH && CH.lv >= MAX_LV) { CH.exp = 0; return false; } const r = baseGain(v); if (CH.lv >= MAX_LV) CH.exp = 0; return r; };
 const oldNeed = L => Math.round(n80(L) * 2 * 1.2 ** (L - 90));
