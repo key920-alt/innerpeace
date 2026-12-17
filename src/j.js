@@ -18,6 +18,7 @@ window.CFG = {
   },
   /* 최고 레벨 100 이상 사냥터·던전(탑·전직의 시련 제외): 일반 장비 없음, 레어만. 보스의 일반 무기 → 레어 */
   drop: { rareOnlyMinLv: 100, bossRare: 1, rareTierWeights: [25, 25, 25, 25], excludeZones: ['tower', 'trial'], includeAreas: ['dg'] },
+  pet: { range: 300 },   /* 펫이 주워 오는 거리 (플레이어 기준 px) */
   optRoll: { core: 60, sub: 30, other: 10, boostMax: 15 },
   jobOpts: {
     bow: { core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
@@ -526,4 +527,32 @@ const OCX = { prT: 3, bub: [] };
       try { sfx('ui'); } catch (e) {} closeSheetG(); if (!W || W.id !== b.dataset.ogo) enterArea(b.dataset.ogo);
     });
   }).observe(document.querySelector('#sh-body'), { childList: true, subtree: true });
+}
+
+/* ---------- 펫 줍기 거리: config pet.range (기존 150px 고정 → 설정값) ---------- */
+{
+  const petR = () => { const v = CFG.pet && CFG.pet.range; return typeof v === 'number' && v > 0 ? v : PET_RANGE; };
+  PET.tick = function (dt) {
+    if (!this.has() || !P || !W) { this.st = null; return; }
+    if (!this.st) this.st = { x: P.x - 26, y: P.y + 4, tgt: null, face: 1, t: 0, moving: false };
+    const s = this.st, R = petR(); s.t += dt;
+    if (s.tgt && !W.drops.includes(s.tgt)) s.tgt = null;
+    if (s.tgt && bagFull(s.tgt)) { s.tgt.petT = 0; s.tgt = null; }
+    if (!s.tgt && !P.dead) {
+      let best = null, bd = R;
+      for (const d of W.drops) { if (d.t < 0.4 || !canTake(d) || bagFull(d)) continue; const dd = Math.hypot(d.x - P.x, d.y - P.y); if (dd < bd) { bd = dd; best = d; } }
+      if (best) { s.tgt = best; best.petT = 1; }
+    }
+    let tx, ty, sp;
+    if (s.tgt) { tx = s.tgt.x; ty = s.tgt.y; sp = 280 * Math.max(1, R / 150 * 0.75); }
+    else { tx = P.x - P.face * 26; ty = P.y + 4; sp = Math.max(110, Math.hypot(tx - s.x, ty - s.y) * 4); }
+    const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
+    if (d > 2) { const step = Math.min(d, sp * dt); s.x += dx / d * step; s.y += dy / d * step; if (Math.abs(dx) > 1) s.face = dx > 0 ? 1 : -1; }
+    s.moving = d > 4;
+    if (s.tgt && d < 12) { const t = s.tgt, i = W.drops.indexOf(t); t.petT = 0; s.tgt = null; if (i >= 0) takeDrop(i); }
+    if (Math.hypot(P.x - s.x, P.y - s.y) > Math.max(420, R + 150)) { s.x = P.x - 26; s.y = P.y + 4; if (s.tgt) { s.tgt.petT = 0; s.tgt = null; } }
+  };
+  /* 펫 설명 문구의 "주변 150px"도 설정값으로 */
+  const fix = n => { if (!n || n.nodeType !== 1) return; const r = petR(); if (r === PET_RANGE) return; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) if (t.nodeValue.includes(`주변 ${PET_RANGE}px`)) t.nodeValue = t.nodeValue.split(`주변 ${PET_RANGE}px`).join(`주변 ${r}px`); };
+  new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(fix); }).observe(document.body, { childList: true, subtree: true });
 }

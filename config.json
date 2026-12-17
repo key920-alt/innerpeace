@@ -45,6 +45,9 @@
     "excludeZones": ["tower", "trial"],
     "includeAreas": ["dg"]
   },
+  "pet": {
+    "range": 300
+  },
   "optRoll": {
     "core": 60,
     "sub": 30,
