@@ -43,7 +43,8 @@
     "rareOnlyMinLv": 100,
     "bossRare": 1,
     "bossRareIVShare": 0.5,
-    "excludeZones": ["tower", "trial"]
+    "excludeZones": ["tower", "trial"],
+    "includeAreas": ["dg"]
   },
   "optRoll": {
     "core": 60,

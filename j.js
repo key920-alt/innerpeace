@@ -14,7 +14,7 @@ bossGold: 10000, mobGoldPerLv: 3, stoneRate: 0.03, pearlRate: 0.02, pearlBoss: 3
 rareRate: 0.01, rareIVShare: 0.25,
 pressure: { every: 4.5, range: 350, radius: 55, delay: 1.0, dmg: 1.2 },
 },
-drop: { rareOnlyMinLv: 100, bossRare: 1, bossRareIVShare: 0.5, excludeZones: ['tower', 'trial'] },
+drop: { rareOnlyMinLv: 100, bossRare: 1, bossRareIVShare: 0.5, excludeZones: ['tower', 'trial'], includeAreas: ['dg'] },
 optRoll: { core: 60, sub: 30, other: 10, boostMax: 15 },
 jobOpts: {
 bow: { core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
@@ -403,8 +403,8 @@ if (OCX.prT <= 0) { OCX.prT = pr.every; tele(b, P.x, P.y, pr.radius, pr.delay, v
 };
 }
 {
-const rare = (x, y, boss) => {
-const O = CFG.ocean, ri = Math.random() < (boss ? CFG.drop.bossRareIVShare : O.rareIVShare) ? 4 : 3, type = JOBS[CH.job].weapon;
+const rare = (x, y, boss, fixed) => {
+const O = CFG.ocean, ri = fixed || (Math.random() < (boss ? CFG.drop.bossRareIVShare : O.rareIVShare) ? 4 : 3), type = JOBS[CH.job].weapon;
 const o = mergeOpts({ o: rollOptsFit(type, 2 * ri - 1, rollCount(boss)) }, { o: rollOptsFit(type, 2 * ri, rollCount(boss)) });
 const it = makeItem(CH, type, 'r', ri, o);
 W.drops.push({ x: x + Math.random() * 20 - 10, y: y + Math.random() * 10, it, t: 0, life: 180, n: 4, rare: true });
@@ -415,7 +415,11 @@ log(`✨ ${itemName(it)} (${gradeLabel(it)})이 떨어졌어요!`, 'gold');
 const baseDI = dropItem;
 dropItem = (x, y, boss, home) => {
 const D = CFG.drop, A = W && W.area, z = A && A.zone && A.zone.id, ref = A && A.lv ? A.lv[1] : 0;   /* 사냥터·던전의 최고 레벨 기준 */
-if (OCX.kLv > 0 && ref >= D.rareOnlyMinLv && !(D.excludeZones || []).includes(z)) { if (boss && D.bossRare && CH) rare(x, y, true); return; }
+const inc = A && (D.includeAreas || []).includes(A.id);   /* 목록에 넣은 곳(던전 1층 등)은 레벨과 상관없이 레어만 */
+if (OCX.kLv > 0 && (inc || ref >= D.rareOnlyMinLv) && !(D.excludeZones || []).includes(z)) {
+if (boss && D.bossRare && CH) rare(x, y, true, inc && home && home.tiers ? Math.max(1, Math.min(4, Math.ceil(home.tiers[1] / 2))) : 0);
+return;
+}
 return baseDI(x, y, boss, home);
 };
 const baseKill = killMob;
