@@ -29,11 +29,8 @@
     "pearlBoss": 3,
     "otherMatBoss": 1,
     "accRate": 0.1,
-    "ownType": 0.7,
-    "normalTiers": [7, 8],
     "rareRate": 0.01,
     "rareIVShare": 0.25,
-    "bossRareIVShare": 0.5,
     "pressure": {
       "every": 4.5,
       "range": 350,
@@ -41,6 +38,12 @@
       "delay": 1,
       "dmg": 1.2
     }
+  },
+  "drop": {
+    "rareOnlyMinLv": 100,
+    "bossRare": 1,
+    "bossRareIVShare": 0.5,
+    "excludeZones": ["tower", "trial"]
   },
   "optRoll": {
     "core": 60,

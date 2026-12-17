@@ -11,10 +11,10 @@ ocean: {
 minLv: 120,
 xk: { o1: 1.8, o2: 2.0, o3: 2.3, o4: 2.6 },
 bossGold: 10000, mobGoldPerLv: 3, stoneRate: 0.03, pearlRate: 0.02, pearlBoss: 3, otherMatBoss: 1, accRate: 0.1,
-ownType: 0.7, normalTiers: [7, 8],
-rareRate: 0.01, rareIVShare: 0.25, bossRareIVShare: 0.5,
+rareRate: 0.01, rareIVShare: 0.25,
 pressure: { every: 4.5, range: 350, radius: 55, delay: 1.0, dmg: 1.2 },
 },
+drop: { rareOnlyMinLv: 100, bossRare: 1, bossRareIVShare: 0.5, excludeZones: ['tower', 'trial'] },
 optRoll: { core: 60, sub: 30, other: 10, boostMax: 15 },
 jobOpts: {
 bow: { core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
@@ -404,7 +404,7 @@ if (OCX.prT <= 0) { OCX.prT = pr.every; tele(b, P.x, P.y, pr.radius, pr.delay, v
 }
 {
 const rare = (x, y, boss) => {
-const O = CFG.ocean, ri = Math.random() < (boss ? O.bossRareIVShare : O.rareIVShare) ? 4 : 3, type = JOBS[CH.job].weapon;
+const O = CFG.ocean, ri = Math.random() < (boss ? CFG.drop.bossRareIVShare : O.rareIVShare) ? 4 : 3, type = JOBS[CH.job].weapon;
 const o = mergeOpts({ o: rollOptsFit(type, 2 * ri - 1, rollCount(boss)) }, { o: rollOptsFit(type, 2 * ri, rollCount(boss)) });
 const it = makeItem(CH, type, 'r', ri, o);
 W.drops.push({ x: x + Math.random() * 20 - 10, y: y + Math.random() * 10, it, t: 0, life: 180, n: 4, rare: true });
@@ -414,18 +414,14 @@ log(`✨ ${itemName(it)} (${gradeLabel(it)})이 떨어졌어요!`, 'gold');
 };
 const baseDI = dropItem;
 dropItem = (x, y, boss, home) => {
-if (!inOcean()) return baseDI(x, y, boss, home);
-const O = CFG.ocean, own = JOBS[CH.job].weapon, tiers = O.normalTiers;
-let type = own;
-if (Math.random() >= O.ownType) { const others = WTYPE_KEYS.filter(t => t !== own); type = others[Math.floor(Math.random() * others.length)]; }
-const tier = Math.max(1, Math.min(8, tiers[Math.floor(Math.random() * tiers.length)] | 0)), n = rollCount(boss);
-const it = makeItem(CH, type, 'n', tier, rollOptsFit(type, tier, n));
-W.drops.push({ x: x + Math.random() * 20 - 10, y: y + Math.random() * 10, it, t: 0, life: 90, n });
-sfx(n >= 3 ? 'drop3' : 'drop');
+const D = CFG.drop, A = W && W.area, z = A && A.zone && A.zone.id, ref = A && A.lv ? A.lv[1] : 0;   /* 사냥터·던전의 최고 레벨 기준 */
+if (OCX.kLv > 0 && ref >= D.rareOnlyMinLv && !(D.excludeZones || []).includes(z)) { if (boss && D.bossRare && CH) rare(x, y, true); return; }
+return baseDI(x, y, boss, home);
 };
 const baseKill = killMob;
 killMob = m => {
-baseKill(m);
+OCX.kLv = m && !m.remote ? m.lv | 0 : 0;
+try { baseKill(m); } finally { OCX.kLv = 0; }
 if (m && m.mini && !m.boss && W && inOcean()) { const tm = W.timers, rt = tm[tm.length - 2]; if (rt && rt.t > 5) { tm.splice(tm.length - 2, 1); W.pendingSpawn--; } }
 if (!m || m.remote || !CH || !W || !inOcean() || SYNC.following) return;
 const O = CFG.ocean;
@@ -434,8 +430,7 @@ if (Math.random() < (m.boss ? 1 : O.stoneRate)) { const w = Math.random() < 0.5;
 if (m.boss || Math.random() < O.pearlRate) addMat('pearl', m.boss ? O.pearlBoss : 1);
 if (m.boss && O.otherMatBoss > 0) { const k = ['shard', 'core', 'dust'][Math.floor(Math.random() * 3)]; addMat(k, O.otherMatBoss); }
 if (m.boss && Math.random() < O.accRate) dropAcc(m.x - 30, m.y + 10, m.key);
-if (m.boss) rare(m.x + 30, m.y, true);
-else if (!m.mini && Math.random() < O.rareRate) rare(m.x, m.y, false);
+if (!m.boss && !m.mini && Math.random() < O.rareRate) rare(m.x, m.y, false);
 };
 }
 {
