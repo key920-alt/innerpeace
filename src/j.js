@@ -556,3 +556,363 @@ const OCX = { prT: 3, bub: [] };
   const fix = n => { if (!n || n.nodeType !== 1) return; const r = petR(); if (r === PET_RANGE) return; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) if (t.nodeValue.includes(`주변 ${PET_RANGE}px`)) t.nodeValue = t.nodeValue.split(`주변 ${PET_RANGE}px`).join(`주변 ${r}px`); };
   new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(fix); }).observe(document.body, { childList: true, subtree: true });
 }
+
+/* ====================================================================================
+12/18 ⚔️ 그림자 결투 — 다른 유저의 "마지막 접속 때" 캐릭터(무기·옵션·악세·스탯)를 그대로 본뜬 그림자와 1:1
+결투하는 사람은 수동만(오토 잠금), 그림자는 자동. 하루 도전권 · 명성 · 주간 그림자 군주. 숫자는 config.json duel
+==================================================================================== */
+CFG.duel = {
+  minLv: 50, tickets: 5, time: 90,
+  ttk: 30,          /* 양쪽 체력을 같은 배율로 늘려서, 강한 쪽이 이겨도 최소 이만큼(초)은 걸리게. 원래 수치면 1~2방에 끝나서 */
+  shadowK: 1,       /* 그림자 강도(공격력) 배율 */
+  fameStart: 1000, fameBase: 20, fameMin: 5, fameMax: 40, fameLose: 10, defFame: 2,
+  gold: 5000, wstone: 1, sstone: 1,
+  mats: [1, 2, 3], matsRatio: [1.0, 1.3],   /* 상대 전투력/내 전투력이 1.0 이상 2개, 1.3 이상 3개 */
+  defStone: 1, defCap: 10, weeklyMats: 10,
+};
+const DUEL_ZONE = { id: 'duel', name: '그림자 결투장', emoji: '⚔️', dir: '남동', color: '#9a7aff', areas: [] };
+ZONES.push(DUEL_ZONE);
+PLAZA.portals.push({ x: 510, y: 950, zone: 'duel' });
+PLAZA.back.duel = [470, 900];
+const DUEL = { K: 1, on: false, t: 0, opp: null, S: null, my: null, list: null, claimT: 0, claimedFor: null, snapT: 0, snapJ: '', arm: 0 };
+const inDuel = () => !!(W && W.area && W.area.duel);
+const duelKey = () => { try { return RANK.keyOf(store.chars.indexOf(CH)); } catch (e) { return null; } };
+const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const weekId = (t = Date.now()) => Math.floor((t + 9 * 3600e3 - 4 * 86400e3) / 604800e3);   /* 월요일 0시(한국) 기준 */
+const ticketsLeft = () => { const d = CH.duelT; return Math.max(0, CFG.duel.tickets - (d && d.d === kstDay() ? d.n | 0 : 0)); };
+const MAT_KEYS = ['shard', 'core', 'pearl', 'dust'];
+
+/* ---------- 스냅샷: 마지막 접속 때의 전투 상태 ---------- */
+const shSnap = c => {
+  const w = equipped(c), r = accWorn(c, 'ring'), k = accWorn(c, 'neck');
+  return JSON.parse(JSON.stringify({ n: String(c.name).slice(0, 8), j: c.job, lv: c.lv | 0, h: c.hair | 0, c: c.cloth | 0, al: { ...c.alloc }, w: w || null, r: r || null, k: k || null, p: c.pet || null, po: c.petOpt || null, cls: c.cls || null, t: Date.now() }));
+};
+const shChar = s => {
+  const c = { name: s.n, job: s.j, hair: s.h | 0, cloth: s.c | 0, lv: s.lv | 0, alloc: { str: 0, dex: 0, vit: 0, int: 0, luk: 0, ...(s.al || {}) }, inv: [], equip: 0, accs: [], ring: 0, neck: 0, pet: s.p || null, petOpt: s.po || null, cls: s.cls || null };
+  if (s.w && s.w.type) { c.inv.push(s.w); c.equip = s.w.u; }
+  if (s.r && s.r.key) { c.accs.push(s.r); c.ring = s.r.u; }
+  if (s.k && s.k.key) { c.accs.push(s.k); c.neck = s.k.u; }
+  return c;
+};
+const sInterval = s => s.wt.interval / (1 + Math.min(typeof ASPD_CAP === 'number' ? ASPD_CAP : 70, s.aspdBase) / 100);
+const sAvg = s => (s.lo + s.hi) / 2 * (1 + Math.min(80, s.crit) / 100 * (s.critd / 100 - 1));
+const sPower = s => Math.round(Math.sqrt(Math.max(1, sAvg(s) / sInterval(s)) * Math.max(1, s.hpMax)));
+{
+  const baseRow = RANK.row.bind(RANK);
+  RANK.row = c => { const r = baseRow(c); if (c === CH) { try { r.sh = shSnap(c); } catch (e) {} } return r; };
+  /* 장비를 바꾸면 30초 안에 스냅샷만 따로 갱신 */
+  setInterval(() => {
+    try {
+      if (!MP.on || !MP.db || !CH || inDuel()) return;
+      const key = duelKey(); if (!key) return;
+      const s = shSnap(CH), j = JSON.stringify({ ...s, t: 0 });
+      if (j === DUEL.snapJ) return;
+      DUEL.snapJ = j; MP.db.ref('rank/' + key + '/sh').set(s).catch(() => {});
+    } catch (e) {}
+  }, 30000);
+}
+/* 결투 중엔 양쪽 체력이 같은 배율 */
+{
+  const baseCalcD = calc;
+  calc = c => { const r = baseCalcD(c); if (c === CH && inDuel() && DUEL.K > 1) r.hpMax = Math.round(r.hpMax * DUEL.K); return r; };
+}
+
+/* ---------- 결투장 ---------- */
+const DUEL_HUD = document.createElement('div');
+DUEL_HUD.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);top:calc(116px + env(safe-area-inset-top));padding:4px 12px;background:rgba(13,10,27,.9);border:2px solid #9a7aff;font-size:13px;font-weight:900;color:#d8c8ff;white-space:nowrap;pointer-events:none;display:none;z-index:4';
+document.querySelector('#s-game').appendChild(DUEL_HUD);
+const DUEL_QUIT = document.createElement('button');
+DUEL_QUIT.textContent = '🏳️ 포기';
+DUEL_QUIT.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);top:calc(150px + env(safe-area-inset-top));padding:4px 12px;background:rgba(13,10,27,.9);border:2px solid #93a3b8;font-size:12px;font-weight:900;color:#e3eaf5;display:none;z-index:4';
+document.querySelector('#s-game').appendChild(DUEL_QUIT);
+DUEL_QUIT.addEventListener('pointerdown', e => e.stopPropagation());
+DUEL_QUIT.addEventListener('click', e => {
+  e.stopPropagation(); if (!DUEL.on) return;
+  if (NOW > DUEL.arm) { DUEL.arm = NOW + 3; DUEL_QUIT.textContent = '한 번 더 누르면 포기(패배)'; DUEL_QUIT.style.borderColor = '#ff6a6a'; return; }
+  duelEnd(false, '포기');
+});
+const duelUi = on => { DUEL_HUD.style.display = on ? 'block' : 'none'; DUEL_QUIT.style.display = on ? 'block' : 'none'; DUEL.arm = 0; DUEL_QUIT.textContent = '🏳️ 포기'; DUEL_QUIT.style.borderColor = '#93a3b8'; };
+const darkSpr = sp => {
+  const c = document.createElement('canvas'); c.width = sp.w; c.height = sp.h;
+  const x = c.getContext('2d'); x.drawImage(sp.c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(28,8,58,0.45)'; x.fillRect(0, 0, sp.w, sp.h);
+  return { c, white: sp.white, w: sp.w, h: sp.h };
+};
+const ensureDuelArea = () => {
+  const id = 'du_' + (MP.pid || 'solo');
+  if (!AREAS[id]) { const a = { id, name: '그림자 결투장', lv: [1, 1], tiers: [1, 1], mobs: ['batV'], zone: DUEL_ZONE, idx: 0, duel: true }; AREAS[id] = a; DUEL_ZONE.areas = [a, a]; }
+  return id;
+};
+const shRoll = (m, mult) => {
+  const s = m.S; let d = (s.lo + Math.random() * (s.hi - s.lo)) * mult * Math.max(0.1, CFG.duel.shadowK);
+  const crit = Math.random() * 100 < s.crit; if (crit) d *= s.critd / 100;
+  return { d: Math.max(1, Math.round(d)), crit };
+};
+function duelStart(o) {
+  /* o = { key, sh, rec } */
+  if (!CH || DUEL.on) return;
+  const D = CFG.duel;
+  if (CH.lv < D.minLv) { toast(`⚔️ 그림자 결투는 Lv${D.minLv}부터예요`); return; }
+  if (ticketsLeft() <= 0) { toast('⚔️ 오늘 도전권을 다 썼어요 (자정에 다시 채워져요)'); return; }
+  const sc = shChar(o.sh), S2 = calc(sc);
+  CH.duelT = { d: kstDay(), n: (CH.duelT && CH.duelT.d === kstDay() ? CH.duelT.n | 0 : 0) + 1 }; saveStore();
+  try { closeSheetG(); } catch (e) {}
+  try { setAuto(false, true); } catch (e) {}
+  DUEL.my = { S: calc(CH), fame: o.myFame || D.fameStart };
+  /* 체력 배율: 서로의 초당 피해(상대 방어·회피 반영)로 계산, 양쪽 같은 배율 → 유불리는 그대로 */
+  const eff = (a, b, jb) => sAvg(a) / sInterval(a) * (1 - (JOB_GUARD[jb] || 0)) * (1 - Math.min(40, b.eva || 0) / 100);
+  const myS = DUEL.my.S, myDps = eff(myS, S2, CH.job), opDps = eff(S2, myS, sc.job) * Math.max(0.1, D.shadowK);
+  DUEL.K = Math.max(1, Math.min(5000, Math.max(0, D.ttk) * Math.max(opDps / Math.max(1, myS.hpMax), myDps / Math.max(1, S2.hpMax))));
+  enterArea(ensureDuelArea());
+  refreshStats(); P.hp = S.hpMax; P.mp = S.mpMax;
+  P.x = W.w / 2; P.y = W.h / 2 + 170;
+  const x = W.w / 2, y = P.y - 230, hp = Math.round(S2.hpMax * DUEL.K);
+  const m = { id: SYNC.newId(), key: 'shadow', name: `${o.sh.n}의 그림자`, spr: darkSpr(charSprite(sc.job, sc.hair % HAIRS.length, sc.cloth % CLOTHS.length)), x, y, lv: sc.lv, hp, max: hp,
+    atk: Math.round(sAvg(S2) * Math.max(0.1, D.shadowK)), exp: 0, speed: 100 * S2.move * 0.95, scale: 3, r: 16, atkT: 99, hitT: 0, stunU: 0, aggro: true, wanderT: 1, tx: x, ty: y, kx: 0, ky: 0, face: 1, ph: 0,
+    boss: true, tw: true, slamT: 999, slamEvery: 999, shadow: sc.job, S: S2, sAtk: 1.2, skT: 4 + Math.random() * 2, leapCd: 1 };
+  W.mobs = [m]; W.boss = m;
+  DUEL.on = true; DUEL.t = D.time; DUEL.opp = { key: o.key, n: o.sh.n, j: o.sh.j, lv: o.sh.lv, fame: (o.rec && o.rec.fame) || D.fameStart, power: sPower(S2) };
+  duelUi(true);
+  addFx('ring', x, y, { r: 80, col: '#9a7aff', thick: true });
+  try { sfx('boss'); } catch (e) {}
+  log(`⚔️ 그림자 결투 시작! ${D.time}초 안에 ${josa(m.name, '을', '를')} 쓰러뜨리세요 (수동 전투)`, 'cyan');
+}
+/* 그림자 AI: 직업별 기본 공격 + 도약 + 기술 */
+function shadowTick(m, dt, d, p0) {
+  const s = m.S, job = m.shadow, ranged = s.wt.kind !== 'melee', rng = JOBS[job].range;
+  m.atkT = 99;
+  if (ranged && p0 && d < rng * 0.65) {   /* 원거리: 거리 벌리기 */
+    const a = Math.atan2(m.y - P.y, m.x - P.x);
+    m.x = clamp(p0[0] + Math.cos(a) * m.speed * dt, 30, W.w - 30); m.y = clamp(p0[1] + Math.sin(a) * m.speed * dt, 100, W.h - 40); m.face = P.x >= m.x ? 1 : -1;
+  }
+  m.sAtk -= dt; m.skT -= dt; m.leapCd -= dt;
+  /* 근접 도약 (플레이어와 같은 규칙: 50~150 거리, 2초마다) */
+  if (!ranged && m.leapCd <= 0 && d > Math.max(50, rng + 8) && d <= 150) {
+    m.leapCd = 2; const a = Math.atan2(P.y - m.y, P.x - m.x);
+    m.mdash = { vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, t: Math.max(0.05, (d - rng) / 900), hit: true, k: 0 };
+  }
+  if (m.sAtk <= 0 && d <= rng + m.r + 10) {
+    m.sAtk = sInterval(s); m.face = P.x >= m.x ? 1 : -1;
+    if (ranged) { const { d: dmg } = shRoll(m, 1); shootE(m, dmg); }
+    else {
+      const { d: dmg, crit } = shRoll(m, 1), hp0 = P.hp;
+      addFx('slash', (P.x + m.x) / 2, (P.y + m.y) / 2 - 18, { a: Math.atan2(P.y - m.y, P.x - m.x), fist: job === 'fighter', big: crit });
+      hurtPlayer(dmg, m);
+      const dealt = Math.max(0, hp0 - P.hp); if (s.hpl && dealt > 0) m.hp = Math.min(m.max, m.hp + dmg * s.hpl / 100 * 0.25);
+    }
+  }
+  if (m.skT <= 0) {
+    if (job === 'sword') { m.skT = 6; tele(m, m.x, m.y, 78, 0.7, shRoll(m, 2.2).d, '#e6f0ff', '회전 베기!'); }
+    else if (job === 'fighter') {
+      if (d < 90) { m.skT = 5; addText(m.x, m.y - m.spr.h * m.scale - 10, '연타!', 'warn'); for (let k = 0; k < 3; k++) W.timers.push({ t: 0.25 + k * 0.22, fn: () => { if (!m.dead && P && !P.dead && Math.hypot(P.x - m.x, P.y - m.y) < 80) { hurtPlayer(shRoll(m, 0.9).d, m); addFx('slash', P.x, P.y - 18, { a: 0, fist: true }); } } }); }
+      else m.skT = 0.5;
+    } else if (job === 'archer') {
+      m.skT = 6; addText(m.x, m.y - m.spr.h * m.scale - 10, '연발!', 'warn');
+      for (let k = -1; k <= 1; k++) { const a = Math.atan2(P.y - 20 - (m.y - 20), P.x - m.x) + k * 0.16; (W.eprojs = W.eprojs || []).push({ x: m.x, y: m.y - 20, a, sp: 320, atk: shRoll(m, 1.3).d, life: 1.6, src: m }); }
+      try { sfx('bow'); } catch (e) {}
+    } else if (job === 'mage') { m.skT = 5; tele(m, P.x, P.y, 62, 0.9, shRoll(m, 2.6).d, '#b48cff', '마법 폭발!'); }
+  }
+}
+function duelEnd(win, why) {
+  if (!DUEL.on) return;
+  DUEL.on = false; duelUi(false);
+  const D = CFG.duel, o = DUEL.opp, key = duelKey(), myS = DUEL.my.S, myP = sPower(myS);
+  let gain = 0;
+  const msg = [];
+  if (win) {
+    gain = Math.round(Math.max(D.fameMin, Math.min(D.fameMax, D.fameBase * (1 + (o.fame - DUEL.my.fame) / 400))));
+    ECON.addGold(D.gold);
+    store.wstones = (store.wstones | 0) + (D.wstone | 0); store.stones = (store.stones | 0) + (D.sstone | 0);
+    const ratio = o.power / Math.max(1, myP), n = ratio >= D.matsRatio[1] ? D.mats[2] : ratio >= D.matsRatio[0] ? D.mats[1] : D.mats[0];
+    const got = {};
+    for (let i = 0; i < n; i++) { const k = MAT_KEYS[Math.floor(Math.random() * 4)]; addMat(k, 1); got[k] = (got[k] || 0) + 1; }
+    saveStore();
+    msg.push(`명성 +${gain}`, `💰 ${fmtG(D.gold)}`, `💎 강화석 ${(D.wstone | 0) + (D.sstone | 0)}`, Object.entries(got).map(([k, v]) => `${MATS[k]} ${v}`).join(', '));
+    twToast(`🏆 그림자 결투 승리! (명성 +${gain})`); sfx('level'); shake(6, 0.25);
+    log(`🏆 ${o.n}의 그림자에게 승리! ${msg.join(' · ')}`, 'gold');
+    if (o.power > myP * 1.3) try { sysSay(`⚔️ ${CH.name}님이 ${o.n}의 그림자를 쓰러뜨렸어요!`); } catch (e) {}
+  } else {
+    gain = -Math.abs(D.fameLose | 0);
+    twToast(`⚔️ 그림자 결투 패배 (${why}) · 명성 ${gain}`);
+    log(`⚔️ ${o.n}의 그림자에게 패배 (${why}) · 명성 ${gain}`, 'cyan');
+  }
+  /* 기록: 내 명성 · 상대에게 방어 기록 */
+  if (MP.on && MP.db && key) {
+    const wk = weekId(), ref = MP.db.ref('duel/' + key);
+    ref.transaction(r => {
+      r = r || {}; const roll = r.wk != null && r.wk !== wk;
+      if (roll) { r.pw = r.wk; r.pwf = r.wf | 0; r.wf = 0; }
+      r.wk = wk; r.n = CH.name; r.j = CH.job;
+      r.fame = Math.max(0, (r.fame == null ? D.fameStart : r.fame) + gain);
+      if (gain > 0) r.wf = (r.wf | 0) + gain;
+      if (win) r.win = (r.win | 0) + 1; else r.lose = (r.lose | 0) + 1;
+      r.t = Date.now(); return r;
+    }).catch(() => {});
+    if (o.key && o.key !== key) MP.db.ref('duel/' + o.key + '/log').push({ n: CH.name, w: win ? 0 : 1, t: Date.now() }).catch(() => {});
+  }
+  const w = W;
+  if (!P.dead) w.timers.push({ t: 2.2, fn: () => { if (W === w) { enterArea('plaza', PLAZA.back.duel); refreshStats(); } } });
+}
+function duelTick(dt) {
+  if (!DUEL.on) return;
+  if (!inDuel()) { duelEnd(false, '이탈'); refreshStats(); return; }
+  if (P.dead) { duelEnd(false, '쓰러짐'); return; }
+  const m = W.mobs.find(x => x.shadow);
+  if (!m || m.dead) { duelEnd(true, ''); return; }
+  DUEL.t -= dt;
+  if (DUEL.t <= 0) { duelEnd(false, '시간 초과'); return; }
+  const s = Math.max(0, Math.ceil(DUEL.t));
+  DUEL_HUD.textContent = `⚔️ ${m.name} · ${Math.max(0, Math.round(m.hp / m.max * 100))}% · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  DUEL_HUD.style.borderColor = DUEL.t < 15 ? '#ff6a6a' : '#9a7aff';
+  if (DUEL.arm && NOW > DUEL.arm) { DUEL.arm = 0; DUEL_QUIT.textContent = '🏳️ 포기'; DUEL_QUIT.style.borderColor = '#93a3b8'; }
+}
+{
+  const baseUpdD = update;
+  update = dt => { baseUpdD(dt); if (P && W) duelTick(dt); };
+  const baseMobsD = updateMobs;
+  updateMobs = dt => {
+    if (!inDuel()) return baseMobsD(dt);
+    const pre = new Map(); for (const m of W.mobs) if (m.shadow && !m.dead) pre.set(m, [m.x, m.y]);
+    baseMobsD(dt);
+    if (!P || P.dead) return;
+    for (const m of W.mobs) if (m.shadow && !m.dead && !(m.stunU > NOW)) shadowTick(m, dt, Math.hypot(P.x - m.x, P.y - m.y), pre.get(m));
+  };
+  /* 그림자의 회피 · 직업 방어(가드)도 그대로 */
+  const baseHitD = hitMob;
+  hitMob = (m, mult, o) => {
+    if (!m || !m.shadow || m.dead) return baseHitD(m, mult, o);
+    if (Math.random() * 100 < (m.S.eva || 0)) { addText(m.x, m.y - m.spr.h * m.scale - 4, '회피', 'miss'); return; }
+    const hp0 = m.hp; baseHitD(m, mult, o);
+    const g = JOB_GUARD[m.shadow] || 0; if (g > 0 && !m.dead && m.hp < hp0) m.hp += (hp0 - m.hp) * g;
+  };
+  const baseKillD = killMob;
+  killMob = m => {
+    if (m && m.shadow) {
+      m.dead = true; m.hp = 0; addFx('poof', m.x, m.y - 20, { big: true }); addFx('ring', m.x, m.y, { r: 70, col: '#9a7aff', thick: true });
+      W.mobs = W.mobs.filter(x => x !== m); if (W.boss === m) W.boss = null; return;
+    }
+    return baseKillD(m);
+  };
+  /* 결투는 수동만 */
+  const baseAuto = window.setAuto;
+  window.setAuto = (on, silent) => { if (on && inDuel()) { toast('⚔️ 그림자 결투는 직접 싸워야 해요 (오토 불가)'); return; } return baseAuto(on, silent); };
+  const baseGmD = gmCheck;
+  gmCheck = sus => { if (inDuel()) return; return baseGmD(sus); };
+  const baseEnterD = enterArea;
+  enterArea = (id, at) => {
+    if (/^du_/.test(id) && !AREAS[id]) id = 'plaza';
+    const was = inDuel(), r = baseEnterD(id, at);
+    if (W && W.area && W.area.duel) { W.portals = []; W.mobs = []; W.boss = null; W.timers = []; W.pendingSpawn = 0; W.eprojs = []; }
+    else if (was) { DUEL.K = 1; refreshStats(); if (P) P.hp = Math.min(P.hp, S.hpMax); }   /* 결투장 밖에선 원래 체력 */
+    return r;
+  };
+}
+/* 결투장 바닥 */
+{
+  const baseMapD = buildAreaMap;
+  buildAreaMap = area => {
+    if (!area || !area.duel) return baseMapD(area);
+    const Wd = AREA_BW, H = AREA_BH, c = document.createElement('canvas'); c.width = Wd; c.height = H;
+    const x = c.getContext('2d'), R = rng('duel-arena');
+    const px = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a | 0, b | 0, w, h); };
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < Wd; xx++) { const t = ((xx >> 3) + (yy >> 3)) & 1; px(R() < 0.05 ? '#2a2444' : t ? '#1c1830' : '#211c38', xx, yy); }
+    const cx = Wd / 2, cy = H / 2;
+    for (let a = 0; a < 6.283; a += 0.01) { px('#9a7aff', cx + Math.cos(a) * 70, cy + Math.sin(a) * 46); px('#4a3a7a', cx + Math.cos(a) * 66, cy + Math.sin(a) * 43); }
+    for (let k = 0; k < 8; k++) { const a = k * 0.785, ex = cx + Math.cos(a) * 84, ey = cy + Math.sin(a) * 56; px(OUT, ex - 3, ey - 12, 7, 15); px('#3a2f5a', ex - 2, ey - 11, 5, 13); px('#c8a8ff', ex - 1, ey - 14, 3, 3); }
+    for (let i = 0; i < 120; i++) px(['#9a7aff', '#d8c8ff', '#5a4a9a'][R() * 3 | 0], R() * Wd, R() * H);
+    return c;
+  };
+  const baseDPD = drawPortal;
+  drawPortal = (p, T) => {
+    if (W && W.isPlaza && p.zone === 'duel') {
+      const f = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(p.x + x, p.y + y, w, h); };
+      f('#2a2444', -32, 20, 64, 12); f(OUT, -29, -34, 58, 58); f('#3a2f5a', -26, -31, 52, 52); f('#9a7aff', -26, -31, 52, 6);
+      f('#d8c8ff', -30, -40, 8, 8); f('#d8c8ff', 22, -40, 8, 8);
+      f(OUT, -16, -19, 32, 43); f('#0e0a1c', -13, -16, 26, 40);
+      const g = 0.5 + 0.5 * Math.sin(T * 3); ctx.save(); ctx.globalAlpha = 0.5 + g * 0.4; f('#6a4aaa', -6, -6, 4, 4); f('#6a4aaa', 3, -6, 4, 4); ctx.restore();
+    }
+    baseDPD(p, T);
+  };
+  const baseChooserD = window.openPortalChooser;
+  window.openPortalChooser = z => z === 'duel' ? openDuel() : baseChooserD(z);
+}
+/* ---------- 화면: 상대 목록 ---------- */
+DUEL.fetch = async () => {
+  const [r, d] = await Promise.all([MP.db.ref('rank').once('value'), MP.db.ref('duel').once('value')]);
+  const rank = r.val() || {}, duel = d.val() || {};
+  return Object.entries(rank).filter(([, v]) => v && v.sh && v.sh.j && JOBS[v.sh.j]).map(([key, v]) => ({ key, sh: v.sh, rec: duel[key] || {} }));
+};
+const recWeekFame = (rec, wk) => rec.wk === wk ? rec.wf | 0 : rec.pw === wk ? rec.pwf | 0 : 0;
+const champOf = (list, wk) => { let best = null, bf = 0; for (const o of list) { const f = recWeekFame(o.rec, wk); if (f > bf) { bf = f; best = o; } } return best; };
+async function openDuel() {
+  if (!CH) return;
+  const D = CFG.duel;
+  if (CH.lv < D.minLv) { openSheetG('⚔️ 그림자 결투장', `<div class="card" style="gap:8px;border-color:#9a7aff"><b>⚔️ 그림자 결투장</b><div class="small">Lv${D.minLv}부터 도전할 수 있어요. 지금 Lv ${CH.lv}.</div></div>`); return; }
+  if (!MP.on || !MP.db) { openSheetG('⚔️ 그림자 결투장', `<div class="card" style="gap:8px;border-color:#9a7aff"><b>⚔️ 그림자 결투장</b><div class="small">다른 유저의 그림자와 싸우려면 온라인 접속이 필요해요.</div></div>`); return; }
+  openSheetG('⚔️ 그림자 결투장', '<div class="small" style="padding:12px">그림자들을 불러오는 중…</div>');
+  let list; try { list = await DUEL.fetch(); } catch (e) { list = null; }
+  if (!document.querySelector('#sh-title') || document.querySelector('#sh-title').textContent !== '⚔️ 그림자 결투장') return;
+  if (!list) { document.querySelector('#sh-body').innerHTML = '<div class="small" style="padding:12px">불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+  renderDuel(list);
+}
+function renderDuel(list) {
+  const D = CFG.duel, me = duelKey(), wk = weekId(), mine = (list.find(o => o.key === me) || {}).rec || {};
+  const myFame = mine.fame == null ? D.fameStart : mine.fame, champ = champOf(list, wk - 1);
+  const fameOf = o => (o.rec.fame == null ? D.fameStart : o.rec.fame);
+  list.sort((a, b) => fameOf(b) - fameOf(a) || (b.sh.lv | 0) - (a.sh.lv | 0));
+  const myP = sPower(calc(CH)), left = ticketsLeft(), rankNo = list.findIndex(o => o.key === me) + 1;
+  const row = o => {
+    const s = calc(shChar(o.sh)), pw = sPower(s), w = o.sh.w, isMe = o.key === me, r = pw / Math.max(1, myP);
+    const col = r >= D.matsRatio[1] ? '#ff8a8a' : r >= D.matsRatio[0] ? '#ffd65c' : '#9fe8a8';
+    const wn = w ? `${escH(itemName(w))}${w.e ? ' +' + w.e : ''}` : '맨손';
+    return `<div class="plate" style="padding:8px 10px;display:flex;gap:8px;align-items:center;${isMe ? 'border-color:#9a7aff' : ''}">
+<div style="flex:1;min-width:0"><b style="font-size:14px">${champ && champ.key === o.key ? '👑 ' : ''}${escH(o.sh.n)}</b> <span class="small">${JOBS[o.sh.j].name} · Lv ${o.sh.lv | 0}</span>
+<div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">⚔️ ${wn}</div>
+<div class="small">🏅 명성 <b>${fameOf(o)}</b> · 전투력 <b style="color:${col}">${pw.toLocaleString()}</b></div></div>
+${isMe ? '<span class="small" style="color:#9a7aff">나</span>' : `<button class="btn${left > 0 ? ' pri' : ''}" data-duel="${escH(o.key)}" style="min-height:40px;padding:0 12px" ${left > 0 ? '' : 'disabled'}>도전</button>`}</div>`;
+  };
+  const html = `<div class="card" style="gap:6px;border-color:#9a7aff;background:linear-gradient(#1c1830,#0e0a1c)">
+<b style="font-size:15px;color:#d8c8ff">⚔️ 그림자 결투</b>
+<div class="small">다른 유저가 <b>마지막으로 접속했을 때</b>의 무기·옵션·악세서리·스탯을 그대로 본뜬 그림자와 싸워요. 결투는 <b>수동 전투</b>만 · ${D.time}초 · 이기면 명성·골드·강화석·신화 재료</div>
+<div class="small">🏅 내 명성 <b>${myFame}</b>${rankNo ? ` · ${rankNo}위` : ''} · 이번 주 +${recWeekFame(mine, wk)} · 내 전투력 <b>${myP.toLocaleString()}</b></div>
+<div class="small">🎟️ 오늘 남은 도전 <b style="color:${left ? '#9fe8a8' : '#ff8a8a'}">${left}/${D.tickets}</b> · 👑 지난주 그림자 군주: <b>${champ ? escH(champ.sh.n) : '없음'}</b></div>
+<div class="small" style="color:#93a3b8">전투력 색: <span style="color:#9fe8a8">약함</span> · <span style="color:#ffd65c">비슷</span> · <span style="color:#ff8a8a">강함</span> (강할수록 재료 더)</div></div>
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${list.length ? list.map(row).join('') : '<div class="plate small" style="padding:12px">아직 그림자가 없어요. 유저들이 접속하면 생겨요.</div>'}</div>`;
+  document.querySelector('#sh-body').innerHTML = html;
+  document.querySelectorAll('[data-duel]').forEach(b => b.onclick = () => {
+    const o = list.find(x => x.key === b.dataset.duel); if (!o) return;
+    try { sfx('ui'); } catch (e) {}
+    duelStart({ key: o.key, sh: o.sh, rec: o.rec, myFame });
+  });
+}
+/* ---------- 접속하면: 내 그림자 방어 기록 · 지난주 그림자 군주 보상 ---------- */
+async function duelClaim() {
+  const D = CFG.duel, key = duelKey(); if (!key) return;
+  const ref = MP.db.ref('duel/' + key), snap = await ref.child('log').once('value'), logs = snap.val() || {};
+  let dw = 0, dl = 0; const ids = Object.keys(logs);
+  for (const id of ids) { if (logs[id] && logs[id].w) dw++; else dl++; }
+  if (ids.length) {
+    await Promise.all(ids.map(id => ref.child('log/' + id).remove().catch(() => {})));
+    const st = Math.min(D.defCap, dw * (D.defStone | 0));
+    if (st > 0) { for (let i = 0; i < st; i++) { if (Math.random() < 0.5) store.wstones = (store.wstones | 0) + 1; else store.stones = (store.stones | 0) + 1; } saveStore(); }
+    ref.transaction(r => { r = r || {}; r.dw = (r.dw | 0) + dw; r.dl = (r.dl | 0) + dl; if (r.fame == null) r.fame = D.fameStart; r.fame += dw * (D.defFame | 0); r.n = CH.name; r.j = CH.job; return r; }).catch(() => {});
+    twToast(`🛡️ 내 그림자가 ${dw}번 막아냈어요!${dl ? ` (${dl}번 패배)` : ''}`);
+    log(`🛡️ 그림자 결투 방어 기록: 승리 ${dw} · 패배 ${dl}${st ? ` · 💎 강화석 ${st}개` : ''}`, 'gold');
+  }
+  /* 지난주 1위 */
+  const prev = weekId() - 1, all = (await MP.db.ref('duel').once('value')).val() || {};
+  let best = null, bf = 0; for (const k in all) { const f = recWeekFame(all[k] || {}, prev); if (f > bf) { bf = f; best = k; } }
+  if (best === key && ((all[key] || {}).cw | 0) !== prev) {
+    await ref.child('cw').set(prev);
+    MAT_KEYS.forEach(k => addMat(k, D.weeklyMats | 0)); CH.title = '그림자 군주'; saveStore();
+    twToast('👑 지난주 그림자 군주! 신화 재료 4종 ×' + D.weeklyMats); sfx('boss');
+    try { sysSay(`👑 ${CH.name}님이 지난주 그림자 군주가 되었어요!`); } catch (e) {}
+  }
+}
+setInterval(() => {
+  try {
+    if (!CH || !MP.on || !MP.db || !running) return;
+    if (DUEL.claimedFor === CH && Date.now() - DUEL.claimT < 600000) return;
+    DUEL.claimedFor = CH; DUEL.claimT = Date.now();
+    duelClaim().catch(() => {});
+  } catch (e) {}
+}, 8000);
