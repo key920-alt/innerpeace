@@ -50,7 +50,7 @@
   },
   "duel": {
     "minLv": 50,
-    "tickets": 5,
+    "tickets": 10,
     "time": 90,
     "ttk": 30,
     "shadowK": 1,
