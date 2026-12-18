@@ -551,6 +551,15 @@ const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10
 const weekId = (t = Date.now()) => Math.floor((t + 9 * 3600e3 - 4 * 86400e3) / 604800e3);   /* 월요일 0시(한국) 기준 */
 const ticketsLeft = () => { const d = CH.duelT; return Math.max(0, CFG.duel.tickets - (d && d.d === kstDay() ? d.n | 0 : 0)); };
 const MAT_KEYS = ['shard', 'core', 'pearl', 'dust'];
+const duRec = () => {
+const D = CFG.duel, wk = weekId();
+const r = CH.du = CH.du || { fame: D.fameStart, wk, wf: 0, win: 0, lose: 0, dw: 0, dl: 0, h: [], seen: Date.now() };
+if (r.wk !== wk) { if (r.wk === wk - 1) { r.pw = r.wk; r.pwf = r.wf | 0; } else { r.pw = wk - 1; r.pwf = 0; } r.wk = wk; r.wf = 0; }
+if (!Array.isArray(r.h)) r.h = [];
+return r;
+};
+const duPub = c => { const r = c.du; return JSON.parse(JSON.stringify({ fame: r.fame | 0, wk: r.wk | 0, wf: r.wf | 0, pw: r.pw | 0, pwf: r.pwf | 0, win: r.win | 0, lose: r.lose | 0, dw: r.dw | 0, dl: r.dl | 0, cw: r.cw | 0, h: (r.h || []).slice(-20) })); };
+const duPush = () => { try { saveStore(); RANK.report(true); } catch (e) {} };
 const shSnap = c => {
 const w = equipped(c), r = accWorn(c, 'ring'), k = accWorn(c, 'neck');
 return JSON.parse(JSON.stringify({ n: String(c.name).slice(0, 8), j: c.job, lv: c.lv | 0, h: c.hair | 0, c: c.cloth | 0, al: { ...c.alloc }, w: w || null, r: r || null, k: k || null, p: c.pet || null, po: c.petOpt || null, cls: c.cls || null, t: Date.now() }));
@@ -567,14 +576,14 @@ const sAvg = s => (s.lo + s.hi) / 2 * (1 + Math.min(80, s.crit) / 100 * (s.critd
 const sPower = s => Math.round(Math.sqrt(Math.max(1, sAvg(s) / sInterval(s)) * Math.max(1, s.hpMax)));
 {
 const baseRow = RANK.row.bind(RANK);
-RANK.row = c => { const r = baseRow(c); if (c === CH) { try { r.sh = shSnap(c); } catch (e) {} } return r; };
+RANK.row = c => { const r = baseRow(c); if (c === CH) { try { r.sh = shSnap(c); if (c.du) r.du = duPub(c); } catch (e) {} } return r; };
 setInterval(() => {
 try {
 if (!MP.on || !MP.db || !CH || inDuel()) return;
 const key = duelKey(); if (!key) return;
 const s = shSnap(CH), j = JSON.stringify({ ...s, t: 0 });
 if (j === DUEL.snapJ) return;
-DUEL.snapJ = j; MP.db.ref('rank/' + key + '/sh').set(s).catch(() => {});
+DUEL.snapJ = j; RANK.report(true);
 } catch (e) {}
 }, 30000);
 }
@@ -695,18 +704,12 @@ gain = -Math.abs(D.fameLose | 0);
 twToast(`⚔️ 그림자 결투 패배 (${why}) · 명성 ${gain}`);
 log(`⚔️ ${o.n}의 그림자에게 패배 (${why}) · 명성 ${gain}`, 'cyan');
 }
-if (MP.on && MP.db && key) {
-const wk = weekId(), ref = MP.db.ref('duel/' + key);
-ref.transaction(r => {
-r = r || {}; const roll = r.wk != null && r.wk !== wk;
-if (roll) { r.pw = r.wk; r.pwf = r.wf | 0; r.wf = 0; }
-r.wk = wk; r.n = CH.name; r.j = CH.job;
-r.fame = Math.max(0, (r.fame == null ? D.fameStart : r.fame) + gain);
-if (gain > 0) r.wf = (r.wf | 0) + gain;
+{
+const r = duRec();
+r.fame = Math.max(0, (r.fame | 0) + gain); if (gain > 0) r.wf = (r.wf | 0) + gain;
 if (win) r.win = (r.win | 0) + 1; else r.lose = (r.lose | 0) + 1;
-r.t = Date.now(); return r;
-}).catch(() => {});
-if (o.key && o.key !== key) MP.db.ref('duel/' + o.key + '/log').push({ n: CH.name, w: win ? 0 : 1, t: Date.now() }).catch(() => {});
+if (o.key && o.key !== key) { r.h.push({ k: o.key, w: win ? 1 : 0, t: Date.now() }); r.h = r.h.slice(-20); }
+duPush();
 }
 const w = W;
 if (!P.dead) w.timers.push({ t: 2.2, fn: () => { if (W === w) { enterArea('plaza', PLAZA.back.duel); refreshStats(); } } });
@@ -792,9 +795,10 @@ const baseChooserD = window.openPortalChooser;
 window.openPortalChooser = z => z === 'duel' ? openDuel() : baseChooserD(z);
 }
 DUEL.fetch = async () => {
-const [r, d] = await Promise.all([MP.db.ref('rank').once('value'), MP.db.ref('duel').once('value')]);
-const rank = r.val() || {}, duel = d.val() || {};
-return Object.entries(rank).filter(([, v]) => v && v.sh && v.sh.j && JOBS[v.sh.j]).map(([key, v]) => ({ key, sh: v.sh, rec: duel[key] || {} }));
+const rank = (await MP.db.ref('rank').once('value')).val() || {};
+DUEL.rank = rank;
+const me = duelKey();
+return Object.entries(rank).filter(([k, v]) => v && v.sh && v.sh.j && JOBS[v.sh.j]).map(([key, v]) => ({ key, sh: v.sh, rec: key === me && CH.du ? duPub(CH) : (v.du || {}) }));
 };
 const recWeekFame = (rec, wk) => rec.wk === wk ? rec.wf | 0 : rec.pw === wk ? rec.pwf | 0 : 0;
 const champOf = (list, wk) => { let best = null, bf = 0; for (const o of list) { const f = recWeekFame(o.rec, wk); if (f > bf) { bf = f; best = o; } } return best; };
@@ -807,10 +811,12 @@ openSheetG('⚔️ 그림자 결투장', '<div class="small" style="padding:12px
 let list; try { list = await DUEL.fetch(); } catch (e) { list = null; }
 if (!document.querySelector('#sh-title') || document.querySelector('#sh-title').textContent !== '⚔️ 그림자 결투장') return;
 if (!list) { document.querySelector('#sh-body').innerHTML = '<div class="small" style="padding:12px">불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+const me = duelKey();
+if (me && !list.some(o => o.key === me)) { duRec(); list.push({ key: me, sh: shSnap(CH), rec: duPub(CH) }); DUEL.snapJ = ''; duPush(); }
 renderDuel(list);
 }
 function renderDuel(list) {
-const D = CFG.duel, me = duelKey(), wk = weekId(), mine = (list.find(o => o.key === me) || {}).rec || {};
+const D = CFG.duel, me = duelKey(), wk = weekId(), mine = CH.du ? duPub(CH) : {};
 const myFame = mine.fame == null ? D.fameStart : mine.fame, champ = champOf(list, wk - 1);
 const fameOf = o => (o.rec.fame == null ? D.fameStart : o.rec.fame);
 list.sort((a, b) => fameOf(b) - fameOf(a) || (b.sh.lv | 0) - (a.sh.lv | 0));
@@ -831,7 +837,9 @@ const html = `<div class="card" style="gap:6px;border-color:#9a7aff;background:l
 <div class="small">🏅 내 명성 <b>${myFame}</b>${rankNo ? ` · ${rankNo}위` : ''} · 이번 주 +${recWeekFame(mine, wk)} · 내 전투력 <b>${myP.toLocaleString()}</b></div>
 <div class="small">🎟️ 오늘 남은 도전 <b style="color:${left ? '#9fe8a8' : '#ff8a8a'}">${left}/${D.tickets}</b> · 👑 지난주 그림자 군주: <b>${champ ? escH(champ.sh.n) : '없음'}</b></div>
 <div class="small" style="color:#93a3b8">전투력 색: <span style="color:#9fe8a8">약함</span> · <span style="color:#ffd65c">비슷</span> · <span style="color:#ff8a8a">강함</span> (강할수록 재료 더)</div></div>
-<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${list.length ? list.map(row).join('') : '<div class="plate small" style="padding:12px">아직 그림자가 없어요. 유저들이 접속하면 생겨요.</div>'}</div>`;
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${list.length ? list.map(row).join('') : '<div class="plate small" style="padding:12px">아직 그림자가 없어요. 유저들이 접속하면 생겨요.</div>'}</div>
+${(() => { const rk = DUEL.rank || {}, ks = Object.keys(rk).filter(k => rk[k] && !rk[k].sh && rk[k].n && (rk[k].lv | 0) >= 10).sort((a, b) => (rk[b].lv | 0) - (rk[a].lv | 0));
+return ks.length ? `<div class="small" style="margin:12px 2px 6px;color:#93a3b8">👻 아직 그림자가 없는 유저 (다음 접속 때 생겨요)</div><div class="small" style="display:flex;flex-wrap:wrap;gap:6px">${ks.map(k => `<span class="plate" style="padding:4px 8px;opacity:.6">${escH(rk[k].n)} · Lv ${rk[k].lv | 0}</span>`).join('')}</div>` : ''; })()}`;
 document.querySelector('#sh-body').innerHTML = html;
 document.querySelectorAll('[data-duel]').forEach(b => b.onclick = () => {
 const o = list.find(x => x.key === b.dataset.duel); if (!o) return;
@@ -841,25 +849,29 @@ duelStart({ key: o.key, sh: o.sh, rec: o.rec, myFame });
 }
 async function duelClaim() {
 const D = CFG.duel, key = duelKey(); if (!key) return;
-const ref = MP.db.ref('duel/' + key), snap = await ref.child('log').once('value'), logs = snap.val() || {};
-let dw = 0, dl = 0; const ids = Object.keys(logs);
-for (const id of ids) { if (logs[id] && logs[id].w) dw++; else dl++; }
-if (ids.length) {
-await Promise.all(ids.map(id => ref.child('log/' + id).remove().catch(() => {})));
+const rank = (await MP.db.ref('rank').once('value')).val() || {};
+const r = duRec(), seen = r.seen || 0; let dw = 0, dl = 0, mx = seen;
+for (const k in rank) {
+if (k === key) continue; const h = rank[k] && rank[k].du && rank[k].du.h; if (!Array.isArray(h)) continue;
+for (const e of h) if (e && e.k === key && e.t > seen) { if (e.w) dl++; else dw++; if (e.t > mx) mx = e.t; }
+}
+let dirty = false;
+if (dw + dl) {
+r.seen = mx; r.dw = (r.dw | 0) + dw; r.dl = (r.dl | 0) + dl; r.fame = (r.fame | 0) + dw * (D.defFame | 0); dirty = true;
 const st = Math.min(D.defCap, dw * (D.defStone | 0));
-if (st > 0) { for (let i = 0; i < st; i++) { if (Math.random() < 0.5) store.wstones = (store.wstones | 0) + 1; else store.stones = (store.stones | 0) + 1; } saveStore(); }
-ref.transaction(r => { r = r || {}; r.dw = (r.dw | 0) + dw; r.dl = (r.dl | 0) + dl; if (r.fame == null) r.fame = D.fameStart; r.fame += dw * (D.defFame | 0); r.n = CH.name; r.j = CH.job; return r; }).catch(() => {});
-twToast(`🛡️ 내 그림자가 ${dw}번 막아냈어요!${dl ? ` (${dl}번 패배)` : ''}`);
+for (let i = 0; i < st; i++) { if (Math.random() < 0.5) store.wstones = (store.wstones | 0) + 1; else store.stones = (store.stones | 0) + 1; }
+twToast(`🛡️ 내 그림자 방어: 승리 ${dw} · 패배 ${dl}`);
 log(`🛡️ 그림자 결투 방어 기록: 승리 ${dw} · 패배 ${dl}${st ? ` · 💎 강화석 ${st}개` : ''}`, 'gold');
 }
-const prev = weekId() - 1, all = (await MP.db.ref('duel').once('value')).val() || {};
-let best = null, bf = 0; for (const k in all) { const f = recWeekFame(all[k] || {}, prev); if (f > bf) { bf = f; best = k; } }
-if (best === key && ((all[key] || {}).cw | 0) !== prev) {
-await ref.child('cw').set(prev);
-MAT_KEYS.forEach(k => addMat(k, D.weeklyMats | 0)); CH.title = '그림자 군주'; saveStore();
+const prev = weekId() - 1; let best = null, bf = 0;
+for (const k in rank) { const du = k === key ? duPub(CH) : (rank[k] && rank[k].du); if (!du) continue; const f = recWeekFame(du, prev); if (f > bf) { bf = f; best = k; } }
+if (best === key && (r.cw | 0) !== prev) {
+r.cw = prev; dirty = true;
+MAT_KEYS.forEach(k => addMat(k, D.weeklyMats | 0)); CH.title = '그림자 군주';
 twToast('👑 지난주 그림자 군주! 신화 재료 4종 ×' + D.weeklyMats); sfx('boss');
 try { sysSay(`👑 ${CH.name}님이 지난주 그림자 군주가 되었어요!`); } catch (e) {}
 }
+if (dirty) duPush();
 }
 setInterval(() => {
 try {
