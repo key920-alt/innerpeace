@@ -875,15 +875,15 @@ function renderDuel(list) {
     return `<div class="plate" style="padding:8px 10px;display:flex;gap:8px;align-items:center;${isMe ? 'border-color:#9a7aff' : ''}">
 <div style="flex:1;min-width:0"><b style="font-size:14px">${champ && champ.key === o.key ? '👑 ' : ''}${escH(o.sh.n)}</b> <span class="small">${JOBS[o.sh.j].name} · Lv ${o.sh.lv | 0}</span>
 <div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">⚔️ ${wn}</div>
-<div class="small">🏅 명성 <b>${fameOf(o)}</b> · 전투력 <b style="color:${col}">${pw.toLocaleString()}</b></div></div>
+<div class="small">🏅 명성 <b>${fameOf(o)}</b></div></div>
 ${isMe ? '<span class="small" style="color:#9a7aff">나</span>' : `<button class="btn${left > 0 ? ' pri' : ''}" data-duel="${escH(o.key)}" style="min-height:40px;padding:0 12px" ${left > 0 ? '' : 'disabled'}>도전</button>`}</div>`;
   };
   const html = `<div class="card" style="gap:6px;border-color:#9a7aff;background:linear-gradient(#1c1830,#0e0a1c)">
 <b style="font-size:15px;color:#d8c8ff">⚔️ 그림자 결투</b>
 <div class="small">다른 유저가 <b>마지막으로 접속했을 때</b>의 무기·옵션·악세서리·스탯을 그대로 본뜬 그림자와 싸워요. 결투는 <b>수동 전투</b>만 · ${D.time}초 · 이기면 명성·골드·강화석·신화 재료</div>
-<div class="small">🏅 내 명성 <b>${myFame}</b>${rankNo ? ` · ${rankNo}위` : ''} · 이번 주 +${recWeekFame(mine, wk)} · 내 전투력 <b>${myP.toLocaleString()}</b></div>
+<div class="small">🏅 내 명성 <b>${myFame}</b>${rankNo ? ` · ${rankNo}위` : ''} · 이번 주 +${recWeekFame(mine, wk)}</div>
 <div class="small">🎟️ 오늘 남은 도전 <b style="color:${left ? '#9fe8a8' : '#ff8a8a'}">${left}/${D.tickets}</b> · 👑 지난주 그림자 군주: <b>${champ ? escH(champ.sh.n) : '없음'}</b></div>
-<div class="small" style="color:#93a3b8">전투력 색: <span style="color:#9fe8a8">약함</span> · <span style="color:#ffd65c">비슷</span> · <span style="color:#ff8a8a">강함</span> (강할수록 재료 더)</div></div>
+<div class="small" style="color:#93a3b8">강한 상대를 이길수록 명성·재료를 더 받아요</div></div>
 <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${list.length ? list.map(row).join('') : '<div class="plate small" style="padding:12px">아직 그림자가 없어요. 유저들이 접속하면 생겨요.</div>'}</div>
 ${(() => { const rk = DUEL.rank || {}, ks = Object.keys(rk).filter(k => rk[k] && !rk[k].sh && rk[k].n && (rk[k].lv | 0) >= 10).sort((a, b) => (rk[b].lv | 0) - (rk[a].lv | 0));
   return ks.length ? `<div class="small" style="margin:12px 2px 6px;color:#93a3b8">👻 아직 그림자가 없는 유저 (다음 접속 때 생겨요)</div><div class="small" style="display:flex;flex-wrap:wrap;gap:6px">${ks.map(k => `<span class="plate" style="padding:4px 8px;opacity:.6">${escH(rk[k].n)} · Lv ${rk[k].lv | 0}</span>`).join('')}</div>` : ''; })()}`;
