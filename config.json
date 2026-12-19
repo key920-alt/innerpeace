@@ -73,7 +73,8 @@
     "core": 60,
     "sub": 30,
     "other": 10,
-    "boostMax": 15
+    "boostMax": 15,
+    "rareFloor": 0.7
   },
   "jobOpts": {
     "bow": {

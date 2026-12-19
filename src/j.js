@@ -19,7 +19,7 @@ window.CFG = {
   /* 최고 레벨 100 이상 사냥터·던전(탑·전직의 시련 제외): 일반 장비 없음, 레어만. 보스의 일반 무기 → 레어 */
   drop: { rareOnlyMinLv: 100, bossRare: 1, rareTierWeights: [25, 25, 25, 25], excludeZones: ['tower', 'trial'], includeAreas: ['dg'] },
   pet: { range: 300 },   /* 펫이 주워 오는 거리 (플레이어 기준 px) */
-  optRoll: { core: 60, sub: 30, other: 10, boostMax: 15 },
+  optRoll: { core: 60, sub: 30, other: 10, boostMax: 15, rareFloor: 0.7 },
   jobOpts: {
     bow: { core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
     sword: { core: ['str', 'melee', 'critd', 'hpl'], sub: ['vit', 'crit', 'aspd', 'acc'] },
@@ -112,7 +112,7 @@ function rollOptsFit(type, tier, n) {
     const r = Math.random() * tw;
     if (!(r < R.core ? take(core) : r < R.core + R.sub ? take(sub) : take(other))) take(all);
   }
-  const f = 0.45 + 0.55 * (tier / 8), o = {};
+  const fl = Math.max(0, Math.min(1, typeof R.rareFloor === 'number' ? R.rareFloor : 0.45)), f = fl + (1 - fl) * (tier / 8), o = {};   /* 레어 옵션 최저 비율 (config optRoll.rareFloor) */
   keys.forEach(k => {
     const d = OPT_BY_KEY[k], boost = 1 + Math.random() * Math.max(0, R.boostMax) / 100;
     o[k] = Math.max(d.lo, Math.round((d.lo + Math.floor(Math.random() * (d.hi - d.lo + 1) * f)) * boost));
@@ -797,6 +797,9 @@ function duelTick(dt) {
     }
     return baseKillD(m);
   };
+  /* 결투 중 물약 금지 (수동·자동 물약 모두) */
+  const baseUse = ECON.use.bind(ECON);
+  ECON.use = (k, auto) => { if (inDuel() && DUEL.on) { if (!auto && NOW > (DUEL.potT || 0)) { DUEL.potT = NOW + 1; toast('⚔️ 그림자 결투 중엔 물약을 쓸 수 없어요'); } return false; } return baseUse(k, auto); };
   /* 결투는 수동만 */
   const baseAuto = window.setAuto;
   window.setAuto = (on, silent) => { if (on && inDuel()) { toast('⚔️ 그림자 결투는 직접 싸워야 해요 (오토 불가)'); return; } return baseAuto(on, silent); };
@@ -871,7 +874,7 @@ function renderDuel(list) {
   const row = o => {
     const s = calc(shChar(o.sh)), pw = sPower(s), w = o.sh.w, isMe = o.key === me, r = pw / Math.max(1, myP);
     const col = r >= D.matsRatio[1] ? '#ff8a8a' : r >= D.matsRatio[0] ? '#ffd65c' : '#9fe8a8';
-    const wn = w ? `${escH(itemName(w))}${w.e ? ' +' + w.e : ''}` : '맨손';
+    const wn = w ? escH(itemName(w)) : '맨손';
     return `<div class="plate" style="padding:8px 10px;display:flex;gap:8px;align-items:center;${isMe ? 'border-color:#9a7aff' : ''}">
 <div style="flex:1;min-width:0"><b style="font-size:14px">${champ && champ.key === o.key ? '👑 ' : ''}${escH(o.sh.n)}</b> <span class="small">${JOBS[o.sh.j].name} · Lv ${o.sh.lv | 0}</span>
 <div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">⚔️ ${wn}</div>
