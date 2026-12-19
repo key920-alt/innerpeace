@@ -16,12 +16,12 @@ pressure: { every: 4.5, range: 350, radius: 55, delay: 1.0, dmg: 1.2 },
 },
 drop: { rareOnlyMinLv: 100, bossRare: 1, rareTierWeights: [25, 25, 25, 25], excludeZones: ['tower', 'trial'], includeAreas: ['dg'] },
 pet: { range: 300 },   /* 펫이 주워 오는 거리 (플레이어 기준 px) */
-optRoll: { core: 60, sub: 30, other: 10, boostMax: 15, rareFloor: 0.7 },
+optRoll: { core: 60, sub: 30, other: 10, boostMax: 15, rareFloor: 0.7, mainSure: true },
 jobOpts: {
-bow: { core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
-sword: { core: ['str', 'melee', 'critd', 'hpl'], sub: ['vit', 'crit', 'aspd', 'acc'] },
-knuckle: { core: ['str', 'dex', 'melee', 'aspd'], sub: ['crit', 'critd', 'hpl', 'eva'] },
-staff: { core: ['int', 'magic', 'mpl', 'critd'], sub: ['crit', 'aspd', 'vit', 'luk'] },
+bow: { main: 'ranged', core: ['dex', 'ranged', 'crit', 'critd'], sub: ['acc', 'aspd', 'eva', 'move'] },
+sword: { main: 'melee', core: ['str', 'melee', 'critd', 'hpl'], sub: ['vit', 'crit', 'aspd', 'acc'] },
+knuckle: { main: 'melee', core: ['str', 'dex', 'melee', 'aspd'], sub: ['crit', 'critd', 'hpl', 'eva'] },
+staff: { main: 'magic', core: ['int', 'magic', 'mpl', 'critd'], sub: ['crit', 'aspd', 'vit', 'luk'] },
 },
 tables: {},
 vars: {},
@@ -98,7 +98,8 @@ if (!J) return rollOpts(tier, n);
 const all = OPTS.map(o => o.k), core = J.core.filter(k => OPT_BY_KEY[k]), sub = J.sub.filter(k => OPT_BY_KEY[k] && !core.includes(k));
 const other = all.filter(k => !core.includes(k) && !sub.includes(k)), keys = [];
 const take = list => { const l = list.filter(k => !keys.includes(k)); if (!l.length) return false; keys.push(l[Math.floor(Math.random() * l.length)]); return true; };
-if (core.length) take(core);
+if (R.mainSure && J.main && OPT_BY_KEY[J.main]) keys.push(J.main);   /* 레어: 직업 주력 공격 옵션 고정 (config optRoll.mainSure) */
+else if (core.length) take(core);
 const tw = Math.max(0, R.core) + Math.max(0, R.sub) + Math.max(0, R.other) || 1;
 for (let guard = 0; keys.length < n && guard < 40; guard++) {
 const r = Math.random() * tw;
