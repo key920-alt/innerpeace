@@ -6,9 +6,15 @@ i.js 끝에서 불러옴. 모든 숫자 조정은 config.json에서 (없거나 �
 
 /* ---------- ① 설정 ---------- */
 window.CFG = {
-  xp: { lv121_130: 1.5, lv131_140: 2 },
+  xp: { lv121_130: 1.5, lv131_140: 2, lv141_150: 2, lv151_160: 2 },
   gm: { manualMinMin: 8, manualMaxMin: 12, touchGraceMs: 4000, plazaStreak: 3 },
   dg3: { gold: 8000, mats: 3 },
+  castle: {
+    minLv: 140,
+    xk: { c1: 2.8, c2: 3.0, c3: 3.3, c4: 3.6 },
+    bossGold: 15000, mobGoldPerLv: 4, stoneRate: 0.035, matRate: 0.025, matBoss: 4, accRate: 0.1, rareRate: 0.012,
+    curse: { every: 4, range: 360, radius: 58, delay: 1.0, dmg: 1.3 },
+  },
   ocean: {
     minLv: 120,
     xk: { o1: 1.8, o2: 2.0, o3: 2.3, o4: 2.6 },
@@ -54,12 +60,13 @@ const CFGX = { text: '', ok: false, at: 0, warn: [] };
   };
   /* 게임 전체 표(기존 코드의 상수 객체)를 config.json의 tables로 덮어쓸 수 있게 */
   const G = n => { try { return eval(n); } catch (e) { return undefined; } };   /* eslint-disable-line no-eval */
-  const TABLES = ['MYTH', 'SLOT_C', 'MAC', 'GM', 'DUNGEON3', 'JOB_GUARD', 'JOB_POWER', 'JOB_HP', 'JOB_LS', 'JOB_EVA', 'LEAP', 'WEEK_PRIZE', 'ENH', 'OPTS', 'JOBS', 'WEAPONS', 'SKY_AREAS', 'OCEAN_AREAS', 'ACCS'];
+  const TABLES = ['MYTH', 'SLOT_C', 'MAC', 'GM', 'DUNGEON3', 'JOB_GUARD', 'JOB_POWER', 'JOB_HP', 'JOB_LS', 'JOB_EVA', 'LEAP', 'WEEK_PRIZE', 'ENH', 'OPTS', 'JOBS', 'WEAPONS', 'SKY_AREAS', 'OCEAN_AREAS', 'CASTLE_AREAS', 'ACCS'];
   const VARS = { SKY_RARE: v => { SKY_RARE = v; } };
   const after = () => {
     try { SLOT_C.forEach(([k, , pay]) => { const s = SLOT.SYM.find(x => x.k === k); if (s) s.pay = pay; }); } catch (e) {}
     try { for (const t in WEAPONS) { const l = WEAPONS[t].l[0], d = [MYTH.NAMES[t] || '신화 ' + l[0], Math.round(l[1] * 1.4), Math.round(l[2] * 1.4)]; WEAPONS[t].m = [d, d]; } } catch (e) {}
     try { OCEAN_AREAS.forEach(a => { const x = CFG.ocean.xk[a.id]; if (x > 0) a.xk = x; }); } catch (e) {}
+    try { CASTLE_AREAS.forEach(a => { const x = CFG.castle.xk[a.id]; if (x > 0) a.xk = x; }); } catch (e) {}
   };
   window.cfgApply = raw => {
     CFGX.warn = [];
@@ -442,6 +449,7 @@ const OCX = { prT: 3, bub: [] };
     toast(`✨ ${gradeLabel(it)} 무기를 떨어뜨렸어요!`);
     log(`✨ ${itemName(it)} (${gradeLabel(it)})이 떨어졌어요!`, 'gold');
   };
+  window.RARE_DROP = rare;
   const baseDI = dropItem;
   dropItem = (x, y, boss, home) => {
     const D = CFG.drop, A = W && W.area, z = A && A.zone && A.zone.id, ref = A && A.lv ? A.lv[1] : 0;   /* 사냥터·던전의 최고 레벨 기준 */
@@ -520,7 +528,7 @@ const OCX = { prT: 3, bub: [] };
     const t = document.querySelector('#sh-title'), body = document.querySelector('#sh-body');
     if (!t || !body || t.textContent !== '월드맵' || body.querySelector('#ocean-zone')) return;
     const first = body.querySelector('.zone'); if (!first) return;
-    const html = `<div class="zone" id="ocean-zone" style="border-color:#3ec8e888;background:linear-gradient(#0e2a3e,#0a1824)"><b style="color:#7ee6f0">🌊 푸른 심연 <span class="small">· 광장 남서쪽 · Lv${CFG.ocean.minLv} 이상 · 최고 Lv ${MAX_LV}</span></b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${OCEAN_AREAS.map(btn).join('')}</div><div class="small" style="margin-top:6px">깊이 내려갈수록 어두워져요 · 해구의 끝 보스 근처는 <b style="color:#7ee6f0">수압</b> 주의!</div></div>`;
+    const html = `<div class="zone" id="ocean-zone" style="border-color:#3ec8e888;background:linear-gradient(#0e2a3e,#0a1824)"><b style="color:#7ee6f0">🌊 푸른 심연 <span class="small">· 광장 남서쪽 · Lv${CFG.ocean.minLv} 이상 · Lv 121~140</span></b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${OCEAN_AREAS.map(btn).join('')}</div><div class="small" style="margin-top:6px">깊이 내려갈수록 어두워져요 · 해구의 끝 보스 근처는 <b style="color:#7ee6f0">수압</b> 주의!</div></div>`;
     const sky = body.querySelector('#sky-zone');
     if (sky) sky.insertAdjacentHTML('beforebegin', html); else first.parentElement.insertAdjacentHTML('afterbegin', html);
     body.querySelectorAll('[data-ogo]').forEach(b => b.onclick = () => {
@@ -934,3 +942,369 @@ setInterval(() => {
     duelClaim().catch(() => {});
   } catch (e) {}
 }, 8000);
+
+/* ====================================================================================
+12/28 💀 망자의 성 Lv141~160 (만렙 160) — 바다와 같은 구조. 숫자는 config.json castle
+==================================================================================== */
+Object.assign(SPR, {
+  wraith: [
+    '...OOOOOO...',
+    '..OHHHHHHO..',
+    '.OHHDDDDHHO.',
+    '.OHDEDDEDHO.',
+    '.OHDDDDDDHO.',
+    'OHHHDDDDHHHO',
+    'OHLHHHHHHLHO',
+    'OHHHHHHHHHHO',
+    '.OHHHHHHHHO.',
+    '.OHOHHOHHOO.',
+    '..O.OO.OO...',
+  ],
+  zombie: [
+    '..OOOOO...',
+    '.OSSSSSO..',
+    '.OSESESO..',
+    '.OSSSSSO..',
+    '..OSMSO...',
+    '.OOCCCCOO.',
+    'OSOCCCCOSO',
+    'OSOCCCCO.O',
+    '..OCCCCO..',
+    '..OLOOLO..',
+    '..OLO.OLO.',
+    '..OO..OO..',
+  ],
+  dknight: [
+    '....OOOOO.....',
+    '...OAAAAAO....',
+    '...OAEAEAO..O.',
+    '...OAAAAAO.OSO',
+    '..OOOAAAOOOOSO',
+    '.OAAOAAAOAAOSO',
+    '.OAOAAAAAOAOSO',
+    '.OAOAAHAAOAOSO',
+    '..OOAAAAAOOOSO',
+    '...OAAAAAO.OYO',
+    '...OAAOAAO.OO.',
+    '...OAO.OAO....',
+    '...OOO.OOO....',
+  ],
+  lich: [
+    '..Y.Y.Y.Y....',
+    '..YYYYYYY....',
+    '..OWWWWWO..G.',
+    '..OWEWEWO.OGO',
+    '..OWWWWWO..O.',
+    '.OOHHHHHOO.O.',
+    'OHHHHHHHHHOO.',
+    'OHHDHHHDHHHO.',
+    'OHHDHHHDHHOO.',
+    '.OHHHHHHHO.O.',
+    '.OHHHHHHHO.O.',
+    'OHHHHHHHHHOO.',
+    'OOOOOOOOOOO..',
+  ],
+});
+Object.assign(MOBPAL, {
+  zombieA: { S: '#8aa07a', E: '#ff4a4a', M: '#3a2a2a', C: '#5a4a6a', L: '#4a3a3a' },
+  skelA: { W: '#d8d0bc', E: '#7effa0', A: '#3a4a3a', S: '#9aa49a' },
+  wraithA: { H: '#7a8aa8', D: '#1a1a2a', E: '#9fe8ff', L: '#b4c4e0' },
+  skelK: { W: '#e8e2d0', E: '#ffd65c', A: '#5a3a2a', S: '#c8a06a' },
+  gargoyle: { W: '#8a8a94', B: '#4a4a56', E: '#ff5a3a' },
+  vampBat: { W: '#c83a5a', B: '#3a0a1a', E: '#ffe680' },
+  dknightA: { A: '#3a3a4e', E: '#ff3a3a', H: '#8a2a3a', S: '#c4ccd8', Y: '#6a5a3a' },
+  wraithB: { H: '#e6e6f0', D: '#2a0a14', E: '#ff3a5a', L: '#ffffff' },
+  lichA: { Y: '#9a8a5a', W: '#d8d0bc', E: '#7effe0', G: '#7effe0', H: '#2a3a4a', D: '#4a6a6a' },
+  gravekeeper: { R: '#6a6a5a', L: '#d8d0bc', E: '#7effa0' },
+  banshee: { H: '#f0f0ff', D: '#3a0a1a', E: '#ff2a4a', L: '#ffd0e0' },
+  lichKing: { Y: '#ffd65c', W: '#f0e8d0', E: '#ff3aff', G: '#ff6aff', H: '#3a1a4a', D: '#8a3aaa' },
+  deathLord: { A: '#141420', E: '#ff2a2a', H: '#5a0a1a', S: '#e0e6f0', Y: '#c8a03a' },
+});
+Object.assign(MOB_SHAPE, { zombieA: 'zombie', skelA: 'skel', wraithA: 'wraith', skelK: 'skel', gargoyle: 'bat', vampBat: 'bat', dknightA: 'dknight', wraithB: 'wraith', lichA: 'lich', gravekeeper: 'golem', banshee: 'wraith', lichKing: 'lich', deathLord: 'dknight' });
+Object.assign(MOBS, {
+  zombieA: { name: '썩은 망자', sprite: 'zombieA', speed: 26 },
+  skelA: { name: '해골 병사', sprite: 'skelA', speed: 44 },
+  wraithA: { name: '떠도는 망령', sprite: 'wraithA', speed: 40, fly: true },
+  skelK: { name: '해골 궁수', sprite: 'skelK', speed: 36 },
+  gargoyle: { name: '석상 가고일', sprite: 'gargoyle', speed: 58, fly: true },
+  vampBat: { name: '흡혈 박쥐', sprite: 'vampBat', speed: 70, fly: true },
+  dknightA: { name: '죽음의 기사', sprite: 'dknightA', speed: 34 },
+  wraithB: { name: '통곡하는 망령', sprite: 'wraithB', speed: 42, fly: true },
+  lichA: { name: '리치 사도', sprite: 'lichA', speed: 32 },
+});
+Object.assign(BOSSES, {
+  gravekeeper: { name: '묘지기 거인', sprite: 'gravekeeper', speed: 26 },
+  banshee: { name: '통곡의 밴시', sprite: 'banshee', speed: 40, fly: true },
+  lichKing: { name: '리치 왕 모르가스', sprite: 'lichKing', speed: 32 },
+  deathLord: { name: '죽음의 군주', sprite: 'deathLord', speed: 40 },
+});
+Object.assign(ACCS, {
+  gravekeeper: { name: '묘지기의 반지', slot: 'ring', main: ['hpl', 4, 8], color: '#9aa47a' },
+  banshee: { name: '밴시의 목걸이', slot: 'neck', main: ['eva', 5, 9], color: '#ffd0e0' },
+  lichKing: { name: '리치 왕의 반지', slot: 'ring', main: ['critd', 20, 35], color: '#ff6aff' },
+  deathLord: { name: '군주의 목걸이', slot: 'neck', main: ['crit', 8, 13], color: '#ff2a2a' },
+});
+ACC_KEYS.push('gravekeeper', 'banshee', 'lichKing', 'deathLord');
+const CASTLE_ZONE = { id: 'castle', name: '망자의 성', emoji: '💀', dir: '서', color: '#b48cff', areas: [] };
+const CASTLE_AREAS = [
+  { id: 'c1', name: '망자의 묘지', lv: [141, 145], mobs: ['zombieA', 'skelA', 'wraithA'], boss: 'gravekeeper', theme: 'cs0', xk: 2.8 },
+  { id: 'c2', name: '저주받은 성벽', lv: [146, 150], mobs: ['skelK', 'gargoyle', 'zombieA'], boss: 'banshee', theme: 'cs1', xk: 3.0 },
+  { id: 'c3', name: '피의 대전당', lv: [151, 155], mobs: ['vampBat', 'dknightA', 'wraithB'], boss: 'lichKing', theme: 'cs2', xk: 3.3 },
+  { id: 'c4', name: '죽음의 왕좌', lv: [156, 160], mobs: ['lichA', 'dknightA', 'wraithB'], boss: 'deathLord', theme: 'cs3', xk: 3.6 },
+];
+CASTLE_AREAS.forEach((a, i) => {
+  a.tiers = [8, 8]; a.castle = true; a.depth = i; a.last = i === CASTLE_AREAS.length - 1; a.idx = 0;
+  const z = { id: 'castle', name: '망자의 성', emoji: '💀', dir: '서', color: '#b48cff', areas: [a, CASTLE_AREAS[i + 1] || a] };
+  a.zone = z; AREAS[a.id] = a; CASTLE_ZONE.areas.push(a);
+});
+ZONES.push(CASTLE_ZONE);
+PLAZA.portals.push({ x: 90, y: 950, zone: 'castle' });
+PLAZA.back.castle = [130, 900];
+const inCastle = () => !!(W && W.area && W.area.castle);
+const CASTLE_MOBS = { zombieA: { hp: 1.5, r: 15 }, skelA: { hp: 1 }, wraithA: { hp: 0.9 }, skelK: { hp: 0.9 }, gargoyle: { hp: 1.2 }, vampBat: { hp: 0.8 }, dknightA: { hp: 1.6, r: 16 }, wraithB: { hp: 1 }, lichA: { hp: 1 } };
+const CASTLE_BOSSES = ['gravekeeper', 'banshee', 'lichKing', 'deathLord'];
+const castleXk = () => (W && W.area && W.area.xk) || 2.8;
+const CSX = { cuT: 3, ash: [] };
+{
+  const baseBM = buildMob;
+  buildMob = (key, lv, x, y) => {
+    const m = baseBM(key, lv, x, y), d = CASTLE_MOBS[key];
+    if (!d) return m;
+    m.hp = m.max = Math.round(voidHp(lv) * d.hp); m.atk = voidAtk(lv); m.exp = Math.round(F.mobExp(95) * castleXk() * (d.exp || 1));
+    if (d.r) m.r = d.r;
+    m.oT = 1 + Math.random() * 2.5; m.shotT = 1 + Math.random() * 2;
+    return m;
+  };
+  const baseSB = spawnBoss;
+  spawnBoss = () => {
+    baseSB();
+    const b = W.boss; if (!b || !CASTLE_BOSSES.includes(b.key)) return;
+    b.hp = b.max = fieldBossHp(b.lv); b.atk = voidAtk(b.lv) * 2; b.exp = Math.round(F.mobExp(95) * castleXk() * 30);
+    b.slamEvery = 7; b.slamT = 6; b.pA = 4; b.pB = 8;
+  };
+  const baseTry = MP.trySpawn.bind(MP);
+  MP.trySpawn = function (id) {
+    const a = AREAS[id];
+    if (!a || !a.castle) return baseTry(id);
+    const lv = a.lv[1] + 2, n = Math.max(1, this.list(id).length + (W && W.id === id ? 1 : 0)), max = Math.round(fieldBossHp(lv) * (1 + 0.6 * (n - 1))), sNow = this.now();
+    this.db.ref('bosses/' + id).transaction(cur => { if (cur && (cur.alive || sNow < cur.next)) return; return { alive: true, hp: max, max, sid: Math.random().toString(36).slice(2, 8), next: 0, born: sNow }; });
+  };
+}
+/* 성 맵 */
+const CS_PAL = {
+  cs0: { g: ['#3a4434', '#34402e', '#44503c'], path: ['#5a5a4e', '#525246'], edge: '#262a22', stone: ['#8a8a84', '#b4b4aa'], wood: '#3a2e24', fog: '#c8d4c0', dots: ['#7effa0', '#c8d4c0', '#5a6a4a'] },
+  cs1: { g: ['#4a4650', '#42404a', '#54505a'], path: ['#6a6672', '#625e6a'], edge: '#2a2830', stone: ['#7a7684', '#a4a0ae'], wood: '#4a3a2a', fog: '#d8d0e0', dots: ['#ffb05c', '#d8d0e0', '#6a6672'] },
+  cs2: { g: ['#3a2a30', '#34262c', '#44303a'], path: ['#8a1a2a', '#7a1424'], edge: '#1e1014', stone: ['#6a5a60', '#968690'], wood: '#3a1a1e', fog: '#ffb0b8', dots: ['#ff5a6a', '#ffd65c', '#6a2a3a'] },
+  cs3: { g: ['#1a1622', '#16121e', '#221c2c'], path: ['#2e2440', '#281e3a'], edge: '#0a0810', stone: ['#3a3448', '#5a5070'], wood: '#1a1420', fog: '#c8a8ff', dots: ['#b48cff', '#ff5aff', '#3a2a5a'] },
+};
+{
+  const baseMap = buildAreaMap;
+  buildAreaMap = area => {
+    if (!area || !area.castle) return baseMap(area);
+    const T = CS_PAL[area.theme], Wd = AREA_BW, H = AREA_BH, c = document.createElement('canvas'); c.width = Wd; c.height = H;
+    const x = c.getContext('2d'), R = rng(area.id + 'castle');
+    const px = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a | 0, b | 0, w, h); };
+    const oval = (cx, cy, rx, ry, col) => { x.fillStyle = col; for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (ry * ry)))); x.fillRect(cx - w, cy + yy, w * 2 + 1, 1); } };
+    const tiled = area.theme !== 'cs0';
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < Wd; xx++) {
+      const r = R(); let col = r < 0.08 ? T.g[2] : r < 0.36 ? T.g[1] : T.g[0];
+      if (tiled && ((xx % 16 === 0) || (yy % 12 === 0 && ((xx >> 4) + (yy / 12 | 0)) % 1 === 0))) col = T.edge;
+      px(col, xx, yy);
+    }
+    /* 양옆 성벽 */
+    for (let yy = 0; yy < H; yy++) {
+      const e = 10; px(T.stone[0], 0, yy, e, 1); px(T.edge, e, yy, 2, 1); px(T.stone[0], Wd - e, yy, e, 1); px(T.edge, Wd - e - 2, yy, 2, 1);
+      if (yy % 10 === 0) { px(T.edge, 0, yy, e, 1); px(T.edge, Wd - e, yy, e, 1); }
+      if (yy % 20 < 10) { px(T.edge, 5, yy, 1, 1); px(T.edge, Wd - 5, yy, 1, 1); }
+    }
+    /* 가운데 길 (대전당·왕좌는 붉은/보라 융단) */
+    let pp = Wd / 2;
+    for (let y = H; y >= 0; y--) { if (area.theme === 'cs0') { pp += (R() < 0.33 ? -1 : R() < 0.5 ? 1 : 0); pp = Math.max(Wd * 0.3, Math.min(Wd * 0.7, pp)); } px(T.edge, pp - 9, y, 18, 1); px((y >> 2) % 2 ? T.path[0] : T.path[1], pp - 8, y, 16, 1); if (area.theme !== 'cs0') { px('#c8a03a', pp - 7, y, 1, 1); px('#c8a03a', pp + 6, y, 1, 1); } }
+    const spots = [], free = (sx, sy, r) => Math.abs(sx - Wd / 2) > 18 + r && sx > 16 + r && sx < Wd - 16 - r && spots.every(s => Math.hypot(s[0] - sx, s[1] - sy) > s[2] + r + 2);
+    const place = (r, fn, n) => { for (let k = 0, t = 0; k < n && t < 400; t++) { const sx = 8 + R() * (Wd - 16), sy = 30 + R() * (H - 60); if (free(sx, sy, r)) { spots.push([sx, sy, r]); fn(sx | 0, sy | 0); k++; } } };
+    if (area.theme === 'cs0') {
+      /* 묘비 · 죽은 나무 · 무덤 흙 */
+      place(6, (cx, cy) => { px(OUT, cx - 4, cy - 10, 9, 12); px(T.stone[0], cx - 3, cy - 9, 7, 10); px(T.stone[1], cx - 3, cy - 9, 7, 2); px(OUT, cx - 1, cy - 7, 3, 1); px(OUT, cx, cy - 8, 1, 3); px('#2a2a22', cx - 5, cy + 2, 11, 3); }, 22);
+      place(9, (cx, cy) => { px(OUT, cx - 1, cy - 18, 3, 20); px(T.wood, cx, cy - 17, 1, 18); for (const [dx, dy, l] of [[-1, -14, -6], [1, -11, 6], [-1, -8, -5], [1, -16, 4]]) for (let k = 0; k < Math.abs(l); k++) px(T.wood, cx + dx + Math.sign(l) * k, cy + dy - (k >> 1)); }, 7);
+      place(8, (cx, cy) => { oval(cx, cy, 8, 4, '#2a2a20'); oval(cx, cy - 1, 7, 3, '#3a3a2c'); }, 6);
+    } else {
+      /* 기둥 · 횃불 */
+      place(8, (cx, cy) => { px(OUT, cx - 6, cy - 26, 13, 30); px(T.stone[0], cx - 5, cy - 25, 11, 28); px(T.stone[1], cx - 5, cy - 25, 3, 28); px(OUT, cx - 7, cy - 28, 15, 3); px(OUT, cx - 7, cy + 2, 15, 3); }, area.theme === 'cs1' ? 6 : 10);
+      place(4, (cx, cy) => { px(OUT, cx - 1, cy - 10, 3, 11); px(T.wood, cx, cy - 9, 1, 10); const f = area.theme === 'cs3' ? ['#b48cff', '#ff5aff'] : ['#ff8a2a', '#ffd65c']; px(f[0], cx - 2, cy - 15, 5, 5); px(f[1], cx - 1, cy - 14, 3, 3); }, 10);
+      if (area.theme === 'cs1') place(10, (cx, cy) => { px(OUT, cx - 10, cy - 6, 21, 9); px(T.stone[0], cx - 9, cy - 5, 19, 7); px(T.edge, cx - 9, cy - 2, 19, 1); px(T.edge, cx - 2, cy - 5, 1, 3); px(T.edge, cx + 4, cy - 1, 1, 3); }, 6);
+      if (area.theme === 'cs2') place(7, (cx, cy) => { oval(cx, cy, 7, 3, '#5a0a14'); oval(cx - 1, cy, 4, 2, '#8a1a2a'); }, 12);
+      if (area.theme === 'cs3') place(4, (cx, cy) => { px(OUT, cx - 3, cy - 4, 7, 6); px('#e0dcd0', cx - 2, cy - 3, 5, 4); px(OUT, cx - 1, cy - 2, 1, 1); px(OUT, cx + 1, cy - 2, 1, 1); }, 18);
+    }
+    for (let i = 0; i < 160; i++) px(T.dots[R() * 3 | 0], R() * Wd, R() * H);
+    return c;
+  };
+}
+/* 입장: Lv140 이상, 마지막 구역은 다음 구역 포털 없음 */
+{
+  const baseEnter = enterArea;
+  enterArea = (id, at) => {
+    const a0 = AREAS[id], need = CFG.castle.minLv;
+    if (a0 && a0.castle && CH && CH.lv < need) { toast(`💀 망자의 성은 Lv${need}부터 들어갈 수 있어요`); if (W) return; id = 'plaza'; }
+    const r = baseEnter(id, at);
+    const a = W && W.area;
+    if (a && a.castle && a.last) W.portals = W.portals.filter(p => p.kind !== 'area');
+    if (a && a.castle) CSX.ash = [];
+    return r;
+  };
+  const baseChooser = window.openPortalChooser;
+  window.openPortalChooser = z => {
+    if (z === 'castle' && CH && CH.lv < CFG.castle.minLv) {
+      openSheetG('💀 망자의 성', `<div class="card" style="gap:8px;border-color:#b48cff"><b style="font-size:16px">💀 망자의 성</b><div class="small">망자의 성은 <b style="color:#d8c8ff">Lv${CFG.castle.minLv}부터</b> 들어갈 수 있어요. 지금 Lv ${CH.lv}.</div>
+<div class="small">${CASTLE_AREAS.map(a => `${a.name} (Lv ${a.lv[0]}~${a.lv[1]})`).join(' → ')}</div></div>`);
+      return;
+    }
+    return baseChooser(z);
+  };
+}
+/* 몬스터 행동 */
+function castleMobTick(m, dt, d) {
+  m.oT -= dt;
+  const say = t => addText(m.x, m.y - m.spr.h * m.scale - 10, t, 'warn');
+  switch (m.key) {
+    case 'zombieA': if (m.oT <= 0 && d < 80) { m.oT = 3.5; tele(m, P.x, P.y, 38, 0.7, m.atk * 1.2, '#8aa07a', ''); } break;
+    case 'skelA':
+      if (m.oT <= 0 && d < 220 && d > 40) { m.oT = 4.5; const a = Math.atan2(P.y - m.y, P.x - m.x); m.mdash = { vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, t: 0.4, hit: false, k: 1.2 }; say('돌격!'); }
+      break;
+    case 'wraithA': case 'wraithB':
+      if (m.key === 'wraithB' && m.oT <= 0 && d < 120) { m.oT = 5; say('통곡!'); tele(m, m.x, m.y, 60, 0.9, m.atk * 1.3, '#ff3a5a', ''); W.timers.push({ t: 0.9, fn: () => { if (!m.dead && P && Math.hypot(P.x - m.x, P.y - m.y) < 70) P.slowU = Math.max(P.slowU || 0, NOW + 1.5); } }); }
+      else if (m.oT <= 0 && d < 300) {
+        m.oT = 6; addFx('poof', m.x, m.y - 10, {});
+        m.x = clamp(P.x - P.face * 52, 20, W.w - 20); m.y = clamp(P.y + 4, 60, W.h - 20); m.face = P.x >= m.x ? 1 : -1;
+        say('스르륵'); tele(m, P.x, P.y, 40, 0.6, m.atk * 1.2, '#9fe8ff', '');
+      }
+      break;
+    case 'skelK': case 'lichA':
+      if (d < 150) { const a = Math.atan2(m.y - P.y, m.x - P.x); m.x = clamp(m.x + Math.cos(a) * m.speed * 1.2 * dt, 16, W.w - 16); m.y = clamp(m.y + Math.sin(a) * m.speed * 1.2 * dt, 60, W.h - 20); }
+      m.shotT -= dt; if (m.shotT <= 0 && d < 340) { m.shotT = m.key === 'lichA' ? 3 : 2.4; shootE(m, m.atk * 1.1); }
+      if (m.key === 'lichA' && m.oT <= 0 && d < 300) { m.oT = 6; tele(m, P.x, P.y, 50, 1.0, m.atk * 1.5, '#7effe0', '저주!'); }
+      break;
+    case 'gargoyle': case 'vampBat':
+      if (m.oT <= 0 && d < 260 && d > 40) { m.oT = m.key === 'vampBat' ? 3.5 : 5; const a = Math.atan2(P.y - m.y, P.x - m.x), sp = m.key === 'vampBat' ? 520 : 460; m.mdash = { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0.45, hit: false, k: 1.3 }; say(m.key === 'vampBat' ? '흡혈!' : '급강하!'); if (m.key === 'vampBat') m.hp = Math.min(m.max, m.hp + m.max * 0.05); }
+      break;
+    case 'dknightA': if (m.oT <= 0 && d < 140) { m.oT = 5.5; tele(m, P.x, P.y, 60, 1.0, m.atk * 1.5, '#ff3a3a', '참격!'); } break;
+  }
+}
+function castleBossTick(m, dt, d) {
+  m.pA -= dt; m.pB -= dt;
+  const say = t => addText(m.x, m.y - m.spr.h * m.scale - 34, t, 'warn');
+  if (m.key === 'gravekeeper') {
+    if (m.pA <= 0) {
+      m.pA = 6; const a = Math.atan2(P.y - m.y, P.x - m.x);
+      for (let i = 1; i <= 4; i++) tele(m, clamp(m.x + Math.cos(a) * 70 * i, 20, W.w - 20), clamp(m.y + Math.sin(a) * 70 * i, 80, W.h - 30), 44, 0.7 + i * 0.15, m.atk * 1.4, '#9aa47a', i === 1 ? '대지 가르기!' : '');
+    }
+    if (m.pB <= 0) { m.pB = 12; say('일어나라, 망자들이여!'); summon('zombieA', m.lv - 2, 3, m); }
+  } else if (m.key === 'banshee') {
+    if (m.pA <= 0) { m.pA = 6; for (let k = 0; k < 5; k++) tele(m, clamp(P.x + (k ? (Math.random() * 2 - 1) * 100 : 0), 20, W.w - 20), clamp(P.y + (k ? (Math.random() * 2 - 1) * 80 : 0), 80, W.h - 30), 46, 1.1, m.atk * 1.4, '#ffd0e0', k ? '' : '비명!'); }
+    if (m.pB <= 0) { m.pB = 10; tele(m, m.x, m.y, 110, 1.1, m.atk * 1.6, '#ff2a4a', '죽음의 통곡!'); W.timers.push({ t: 1.1, fn: () => { if (!m.dead && P && Math.hypot(P.x - m.x, P.y - m.y) < 130) P.slowU = Math.max(P.slowU || 0, NOW + 2); } }); }
+  } else if (m.key === 'lichKing') {
+    if (m.pA <= 0) { m.pA = 6.5; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; tele(m, clamp(P.x + Math.cos(a) * 70, 20, W.w - 20), clamp(P.y + Math.sin(a) * 55, 80, W.h - 30), 40, 1.0, m.atk * 1.3, '#ff6aff', k ? '' : '영혼 감옥!'); } tele(m, P.x, P.y, 36, 1.4, m.atk * 1.6, '#ff3aff', ''); }
+    if (m.pB <= 0) { m.pB = 12; say('내 종들이여!'); summon('skelA', m.lv - 2, 2, m); }
+    if (!m.cloned && m.hp < m.max * 0.5) { m.cloned = true; say('죽음은 끝이 아니다!'); summon('lichA', m.lv, 2, m); }
+  } else if (m.key === 'deathLord') {
+    if (m.pA <= 0) {
+      m.pA = 6.5; const a = Math.atan2(P.y - m.y, P.x - m.x), L = 300;
+      m.mdash = { vx: Math.cos(a) * 540, vy: Math.sin(a) * 540, t: L / 540, hit: false, k: 1.4 };
+      for (let i = 1; i <= 5; i++) tele(m, clamp(m.x + Math.cos(a) * L * i / 5, 20, W.w - 20), clamp(m.y + Math.sin(a) * L * i / 5, 80, W.h - 30), 42, 0.9 + i * 0.08, m.atk * 1.4, '#ff2a2a', i === 1 ? '죽음의 낫!' : '');
+    }
+    if (m.pB <= 0) { m.pB = 11; tele(m, P.x, P.y, 70, 2.0, m.atk * 2.4, '#5a0a1a', '사신의 표식!'); }
+    if (!m.cloned && m.hp < m.max * 0.5) { m.cloned = true; say('나의 기사들이여!'); summon('dknightA', m.lv, 2, m); }
+  }
+}
+{
+  const baseMobs = updateMobs;
+  updateMobs = dt => {
+    baseMobs(dt);
+    if (!P || !inCastle()) return;
+    for (const m of W.mobs) {
+      if (m.dead || m.remote || !m.aggro || m.stunU > NOW) continue;
+      const d = Math.hypot(P.x - m.x, P.y - m.y);
+      if (m.boss) castleBossTick(m, dt, d); else castleMobTick(m, dt, d);
+    }
+    /* 죽음의 왕좌: 보스 근처 죽음의 기운 */
+    const b = W.boss, cu = CFG.castle.curse;
+    if (W.area.last && b && !b.dead && !P.dead && !SYNC.following && Math.hypot(P.x - b.x, P.y - b.y) < cu.range) {
+      CSX.cuT -= dt;
+      if (CSX.cuT <= 0) { CSX.cuT = cu.every; tele(b, P.x, P.y, cu.radius, cu.delay, voidAtk(b.lv) * cu.dmg, '#8a3aaa', '죽음의 기운!'); }
+    } else CSX.cuT = Math.min(CSX.cuT, 2);
+  };
+}
+/* 보상 (일반 장비 없음·레어만 규칙은 위 dropItem이 그대로 적용) */
+{
+  const baseKill = killMob;
+  killMob = m => {
+    const inC = W && inCastle();
+    baseKill(m);
+    if (m && m.mini && !m.boss && inC) { const tm = W.timers, rt = tm[tm.length - 2]; if (rt && rt.t > 5) { tm.splice(tm.length - 2, 1); W.pendingSpawn--; } }
+    if (!m || m.remote || !CH || !inC || SYNC.following) return;
+    const O = CFG.castle, MK = ['shard', 'core', 'pearl', 'dust'];
+    ECON.addGold(m.boss ? O.bossGold : Math.round(m.lv * O.mobGoldPerLv));
+    if (Math.random() < (m.boss ? 1 : O.stoneRate)) { const w = Math.random() < 0.5; if (w) store.wstones = (store.wstones | 0) + 1; else store.stones = (store.stones | 0) + 1; log(`💎 ${w ? '무기' : '스킬'} 강화석을 주웠어요!`, 'gold'); }
+    if (m.boss) { for (let i = 0; i < O.matBoss; i++) addMat(MK[Math.floor(Math.random() * 4)], 1); }
+    else if (Math.random() < O.matRate) addMat(MK[Math.floor(Math.random() * 4)], 1);
+    if (m.boss && Math.random() < O.accRate) dropAcc(m.x - 30, m.y + 10, m.key);
+    if (!m.boss && !m.mini && Math.random() < O.rareRate) RARE_DROP(m.x, m.y, false);
+  };
+}
+/* 화면: 안개 · 재 · 어두움, 광장 성문 */
+{
+  const baseRender = render;
+  render = () => {
+    baseRender();
+    if (!inCastle() || !ctx) return;
+    const dep = W.area.depth | 0, T = NOW;
+    ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const tint = [0.12, 0.16, 0.2, 0.3][dep], tc = ['20,30,20', '20,16,30', '40,0,10', '16,0,30'][dep];
+    ctx.fillStyle = `rgba(${tc},${tint})`; ctx.fillRect(0, 0, VW, VH);
+    const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * (dep === 3 ? 0.24 : 0.34), VW / 2, VH / 2, Math.max(VW, VH) * 0.65);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(4,0,10,${0.4 + dep * 0.12})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    const A = CSX.ash, col = dep === 0 ? '200,212,192' : dep === 2 ? '255,140,150' : dep === 3 ? '200,168,255' : '216,208,224';
+    if (A.length < 30 && Math.random() < 0.3) A.push({ x: Math.random() * VW, y: -6, v: 18 + Math.random() * 26, ph: Math.random() * 6, s: 1 + Math.random() * 1.5 });
+    for (let i = A.length - 1; i >= 0; i--) {
+      const a = A[i]; a.y += a.v / 60; if (a.y > VH + 6) { A.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(${col},.55)`; ctx.fillRect(a.x + Math.sin(T * 1.5 + a.ph) * 8, a.y, a.s, a.s);
+    }
+    ctx.restore();
+  };
+  const baseDP = drawPortal;
+  drawPortal = (p, T) => {
+    if (W && W.isPlaza && p.zone === 'castle') {
+      const f = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(p.x + x, p.y + y, w, h); };
+      f('#2a2430', -34, 20, 68, 12);
+      f(OUT, -31, -36, 62, 60); f('#4a4456', -28, -33, 56, 54); f('#6a6478', -28, -33, 56, 5);
+      for (const k of [-30, -18, -6, 6, 18]) { f(OUT, k, -44, 12, 10); f('#5a5468', k + 2, -42, 8, 7); }
+      f(OUT, -16, -19, 32, 43); f('#0c0814', -13, -16, 26, 40);
+      f('#e0dcd0', -5, -42, 10, 8); f(OUT, -3, -39, 2, 2); f(OUT, 1, -39, 2, 2);
+      const g = 0.5 + 0.5 * Math.sin(T * 2.5);
+      ctx.save(); ctx.globalAlpha = 0.35 + g * 0.45; f('#b48cff', -7, -4, 4, 4); f('#b48cff', 3, -4, 4, 4); ctx.restore();
+      f('#ff8a2a', -38, -20, 4, 6); f('#ffd65c', -37, -19, 2, 3); f('#ff8a2a', 34, -20, 4, 6); f('#ffd65c', 35, -19, 2, 3);
+    }
+    baseDP(p, T);
+  };
+}
+/* 월드맵: 망자의 성 */
+{
+  const btn = a => {
+    const here = W && W.id === a.id, t = bossNext[a.id], lock = !CH || CH.lv < CFG.castle.minLv;
+    const boss = t && t > NOW ? `<span style="color:#93a3b8">👑 ${Math.floor((t - NOW) / 60)}:${String(Math.ceil(t - NOW) % 60).padStart(2, '0')} 뒤</span>` : `<span style="color:var(--gold)">👑 ${BOSSES[a.boss].name}</span>`;
+    return `<button class="area" data-cgo="${a.id}" style="${here ? 'border-color:var(--ice)' : ''}${lock ? ';opacity:.55' : ''}"><b style="font-size:14px">${lock ? '🔒 ' : ''}${escH(a.name)}${here ? ' · 여기' : ''}</b>
+<span class="small">Lv ${a.lv[0]}~${a.lv[1]} · 🧪 신화 재료</span><span style="font-size:11px">${boss}</span></button>`;
+  };
+  new MutationObserver(() => {
+    const t = document.querySelector('#sh-title'), body = document.querySelector('#sh-body');
+    if (!t || !body || t.textContent !== '월드맵' || body.querySelector('#castle-zone')) return;
+    const first = body.querySelector('.zone'); if (!first) return;
+    const html = `<div class="zone" id="castle-zone" style="border-color:#b48cff88;background:linear-gradient(#241a30,#120e1a)"><b style="color:#d8c8ff">💀 망자의 성 <span class="small">· 광장 서쪽 · Lv${CFG.castle.minLv} 이상 · 최고 Lv ${MAX_LV}</span></b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${CASTLE_AREAS.map(btn).join('')}</div><div class="small" style="margin-top:6px">깊이 들어갈수록 어두워져요 · 죽음의 왕좌 보스 근처는 <b style="color:#d8c8ff">죽음의 기운</b> 주의!</div></div>`;
+    const oc = body.querySelector('#ocean-zone'), sky = body.querySelector('#sky-zone');
+    if (oc) oc.insertAdjacentHTML('beforebegin', html); else if (sky) sky.insertAdjacentHTML('beforebegin', html); else first.parentElement.insertAdjacentHTML('afterbegin', html);
+    body.querySelectorAll('[data-cgo]').forEach(b => b.onclick = () => {
+      if (!CH || CH.lv < CFG.castle.minLv) { toast(`💀 망자의 성은 Lv${CFG.castle.minLv}부터 들어갈 수 있어요`); return; }
+      try { sfx('ui'); } catch (e) {} closeSheetG(); if (!W || W.id !== b.dataset.cgo) enterArea(b.dataset.cgo);
+    });
+  }).observe(document.querySelector('#sh-body'), { childList: true, subtree: true });
+}

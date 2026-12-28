@@ -2,7 +2,9 @@
   "_readme": "숫자만 고치세요. 없는 칸이나 타입이 다른 값은 무시되고 기본값이 쓰입니다. 저장(push)하면 1분 안에 접속 중인 유저에게도 반영됩니다.",
   "xp": {
     "lv121_130": 1.5,
-    "lv131_140": 2
+    "lv131_140": 2,
+    "lv141_150": 2,
+    "lv151_160": 2
   },
   "gm": {
     "manualMinMin": 8,
@@ -13,6 +15,29 @@
   "dg3": {
     "gold": 8000,
     "mats": 3
+  },
+  "castle": {
+    "minLv": 140,
+    "xk": {
+      "c1": 2.8,
+      "c2": 3.0,
+      "c3": 3.3,
+      "c4": 3.6
+    },
+    "bossGold": 15000,
+    "mobGoldPerLv": 4,
+    "stoneRate": 0.035,
+    "matRate": 0.025,
+    "matBoss": 4,
+    "accRate": 0.1,
+    "rareRate": 0.012,
+    "curse": {
+      "every": 4,
+      "range": 360,
+      "radius": 58,
+      "delay": 1.0,
+      "dmg": 1.3
+    }
   },
   "ocean": {
     "minLv": 100,
