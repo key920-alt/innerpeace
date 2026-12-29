@@ -11,7 +11,7 @@ window.CFG = {
   dg3: { gold: 8000, mats: 3 },
   castle: {
     minLv: 140,
-    xk: { c1: 2.8, c2: 3.0, c3: 3.3, c4: 3.6 },
+    xk: { cs1: 2.8, cs2: 3.0, cs3: 3.3, cs4: 3.6 },
     bossGold: 15000, mobGoldPerLv: 4, stoneRate: 0.035, matRate: 0.025, matBoss: 4, accRate: 0.1, rareRate: 0.012,
     curse: { every: 4, range: 360, radius: 58, delay: 1.0, dmg: 1.3 },
   },
@@ -1047,10 +1047,10 @@ Object.assign(ACCS, {
 ACC_KEYS.push('gravekeeper', 'banshee', 'lichKing', 'deathLord');
 const CASTLE_ZONE = { id: 'castle', name: '망자의 성', emoji: '💀', dir: '서', color: '#b48cff', areas: [] };
 const CASTLE_AREAS = [
-  { id: 'c1', name: '망자의 묘지', lv: [141, 145], mobs: ['zombieA', 'skelA', 'wraithA'], boss: 'gravekeeper', theme: 'cs0', xk: 2.8 },
-  { id: 'c2', name: '저주받은 성벽', lv: [146, 150], mobs: ['skelK', 'gargoyle', 'zombieA'], boss: 'banshee', theme: 'cs1', xk: 3.0 },
-  { id: 'c3', name: '피의 대전당', lv: [151, 155], mobs: ['vampBat', 'dknightA', 'wraithB'], boss: 'lichKing', theme: 'cs2', xk: 3.3 },
-  { id: 'c4', name: '죽음의 왕좌', lv: [156, 160], mobs: ['lichA', 'dknightA', 'wraithB'], boss: 'deathLord', theme: 'cs3', xk: 3.6 },
+  { id: 'cs1', name: '망자의 묘지', lv: [141, 145], mobs: ['zombieA', 'skelA', 'wraithA'], boss: 'gravekeeper', theme: 'cs0', xk: 2.8 },
+  { id: 'cs2', name: '저주받은 성벽', lv: [146, 150], mobs: ['skelK', 'gargoyle', 'zombieA'], boss: 'banshee', theme: 'cs1', xk: 3.0 },
+  { id: 'cs3', name: '피의 대전당', lv: [151, 155], mobs: ['vampBat', 'dknightA', 'wraithB'], boss: 'lichKing', theme: 'cs2', xk: 3.3 },
+  { id: 'cs4', name: '죽음의 왕좌', lv: [156, 160], mobs: ['lichA', 'dknightA', 'wraithB'], boss: 'deathLord', theme: 'cs3', xk: 3.6 },
 ];
 CASTLE_AREAS.forEach((a, i) => {
   a.tiers = [8, 8]; a.castle = true; a.depth = i; a.last = i === CASTLE_AREAS.length - 1; a.idx = 0;
@@ -1083,6 +1083,18 @@ const CSX = { cuT: 3, ash: [] };
     b.slamEvery = 7; b.slamT = 6; b.pA = 4; b.pB = 8;
   };
   const baseTry = MP.trySpawn.bind(MP);
+  /* 12/28~12/29 성 구역이 협곡 c1·c2 번호를 같이 써서 남은 성급 보스 기록 정리 (협곡 보스 체력이 비정상이면 지움) */
+  const fixed = {}, baseSync = MP.syncLocalBoss.bind(MP);
+  MP.syncLocalBoss = function () {
+    try {
+      const id = W && W.id, a = id && AREAS[id], b = id && this.bosses && this.bosses[id];
+      if (a && !a.castle && (id === 'c1' || id === 'c2') && b && !fixed[id]) {
+        const lim = F.mobHp(a.lv[1] + 2) * 15 * 6;
+        if (b.max > lim) { fixed[id] = 1; this.db.ref('bosses/' + id).transaction(cur => (cur && cur.max > lim) ? null : cur).catch(() => {}); return; }
+      }
+    } catch (e) {}
+    return baseSync();
+  };
   MP.trySpawn = function (id) {
     const a = AREAS[id];
     if (!a || !a.castle) return baseTry(id);
@@ -1450,6 +1462,44 @@ let EPX_ON = true;
   };
   window.HD_MOB = hd;
   const mir = half => { const r = half.map(l => l + [...l].reverse().join('')); const W = r[0].length + 2; return ['.'.repeat(W), ...r.map(l => '.' + l + '.'), '.'.repeat(W)].concat(r.length % 2 ? [] : []); };
+  /* 좌우 대칭 몸 + 오른쪽 무기 덧그리기: pad=오른쪽 여유 칸, ov=[[x,y,글자]...] (테두리 1칸 포함 좌표) */
+  const mirOv = (half, pad, ov) => { const r = mir(half).map(l => l + '.'.repeat(pad)); const g = r.map(l => [...l]); ov.forEach(([x, y, ch]) => { if (g[y] && x < g[y].length) g[y][x] = ch; }); return g.map(l => l.join('')); };
+  const vline = (x, y0, y1, ch) => { const o = []; for (let y = y0; y <= y1; y++) o.push([x, y, ch]); return o; };
+  HDSPR.kraken = mir([
+    "........KKKKKK", "......KKKKKKKK", ".....KKKKOKKKK", "....KKKKKKKKKK", "....KKOKKKKKKK", "...KKKKEEKKKKK", "...KKKKEEKKKKK",
+    "...KKKKKKKKKKK", "....KKKKKKKKKK", ".....KKKKKKKKK", "....KK.KKKKKKK", "...KK..KK.KKKK", "..KK...KK..KKK", ".KK...KK...KK.",
+    ".KK...KK..KK..", "KK....KK..KK..", "KK...KK...KK..", "KK...KK....KK.", ".KK..KK....KK.", "..K...KK...KK.", "......KK....K.",
+    ".......K......", "..............", ".............."]);
+  HDSPR.phoenix = mir([
+    "............RR", "...........RRR", "..........RRRR", "..........RERR", "...........RRR", "Y..........RRR", "YY.........RRR",
+    "YYY.......RRRR", "RYYY.....RRRRR", "RRYYY...RRRRRR", ".RRYYY.RRRRYRR", ".RRRYYYRRRYYRR", "..RRRYYYRRYYRR", "...RRRYYYYYRRR",
+    "....RRRYYYYRRR", ".....RRRYYRRRR", "........RYYRRR", ".........RYYRR", "........Y.RYYR", ".......Y..RYY.", "......Y..Y.RY.",
+    ".........Y..Y.", "........Y.....", ".............."]);
+  HDSPR.crab = mir([
+    ".RRR..........", "RRRRR.........", "RRLRR.........", "RR.RR.........", ".R.R.....E....", ".RR......E....", "..RR....OO....",
+    "...RR.RRRRRRRR", "....RRRRLLLLLL", "...RRRRRRLLLLL", "..RRRRRRRRRRRR", "..RRRRRRRRRRRR", "..RRRRRRRRRRRR", "...RRRRRRRRRRR",
+    "....RRRRRRRRRR", "...R.R.R..R...", "..R..R..R..R..", ".R..R....R....", "..............", ".............."]);
+  HDSPR.wraith = mir([
+    ".......HHHHH", ".....HHHHHHH", "....HHHHHHHH", "...HHHHDDDDD", "...HHHDDDDDD", "...HHDDEEDDD", "...HHDDEEDDD",
+    "...HHDDDDDDD", "..HHHHDDDDDD", "..HHHHHHDDDD", ".HHHHHHHHHHH", "LHHHHHHHHHHH", "LHHHHHHHHHHH", ".LHHHHHHHHHH",
+    "..HHHHHHHHHH", "..HHHHHHHHHH", "..HHHHHHHHHH", "...HHHHHHHHH", "...HH.HHH.HH", "...H..HH..HH", "......H....H", "............"]);
+  HDSPR.skel = mirOv([
+    "........WWWW", ".......WWWWW", "......WWWWWW", "......WWEEWW", "......WWEEWW", ".......WWWWW", "........WOWO",
+    ".........WWW", "......AAAAAA", ".....W.AWAWA", "....W..AWAWA", "....W..AAAAA", "....W...WAWA", "...WW...AAAA",
+    "........AAAA", "........WW..", "........W...", "........W...", "........W...", ".......WW...", "............", "............"],
+    4, [...vline(23, 3, 15, 'S'), ...vline(24, 3, 15, 'S'), [22, 16, 'W'], [23, 16, 'W'], [24, 16, 'W'], [25, 16, 'W'], [23, 17, 'A'], [24, 17, 'A']]);
+  HDSPR.lich = mirOv([
+    "......Y...Y.", "......YYYYYY", "......YYYYYY", "......WWWWWW", ".....WWEEWWW", ".....WWEEWWW", "......WWWWWW",
+    ".......WOWOW", "....HHHHHHHH", "...HHHHHHHHH", "..HHHHDHHHHH", "..HHHHDHHHHH", "..HHHHDHHHHH", "..HHHHDHHHHH",
+    "...HHHDHHHHH", "...HHHDHHHHH", "...HHHHHHHHH", "..HHHHHHHHHH", "..HHHHHHHHHH", ".HHHHHHHHHHH", ".HHHHHHHHHHH",
+    "HHHHHHHHHHHH", "DDDDDDDDDDDD", "............"],
+    4, [...vline(27, 4, 23, 'Y'), [26, 1, 'G'], [27, 1, 'G'], [28, 1, 'G'], [26, 2, 'G'], [27, 2, 'G'], [28, 2, 'G'], [27, 0, 'G'], [27, 3, 'G']]);
+  HDSPR.dknight = mirOv([
+    ".......AAAAA", "......AAAAAA", "......AAAAAA", "......AAEEAA", "......AAAAAA", ".......AAAAA", "....AAA.AAAA",
+    "...AAAAAAAAA", "...AAAAAAAAA", "...AA.AAAAHH", "...AA.AAAAHH", "...AA.AAAAAA", "...AA.AAAAAA", "...HH.AAAAAA",
+    "......AAAAAA", "......AHHHHH", "......AAAAAA", "......AAA.AA", "......AAA.AA", "......AAA.AA", ".....AAAA.AA",
+    ".....AAAA.AA", "............", "............"],
+    4, [...vline(25, 2, 13, 'S'), ...vline(26, 2, 13, 'S'), [23, 14, 'Y'], [24, 14, 'Y'], [25, 14, 'Y'], [26, 14, 'Y'], [27, 14, 'Y'], [25, 15, 'A'], [26, 15, 'A'], [25, 16, 'A'], [26, 16, 'A']]);
   HDSPR.queen = mir([
     ".............G", "..........G..G", "..........GGGG", ".........OHHHH", "WW.......HHHHH", "WWW.....HHSSSS", "WWWW....HSSSSS",
     "WGWWW...HSSESS", "WWGWWW..HSSEES", ".WWGWW..HSSSSS", "..WWGWW..HSSSS", "...WWWW...OSSS", "....WWW..DDDDD", ".....WW.DDDDDD",
@@ -1477,6 +1527,112 @@ let EPX_ON = true;
     return (SPRITE_CACHE[id] = n);
   };
   for (const k of Object.keys(SPRITE_CACHE)) if (MOBPAL[k] && MOB_SHAPE[k]) mobSprite(k);
+}
+
+/* ====================================================================================
+12/29 🎨 리디자인 6단계: 기본 4지역(숲·설원·협곡·첨탑) 땅·나무·바위 새로 그리기 (배치 방식은 같음)
+==================================================================================== */
+{
+  const BASE4 = { forest: 1, snow: 1, canyon: 1, spire: 1 };
+  const T4 = {
+    forest: { g: ['#5fae4a', '#6cbc52', '#7ccb5e', '#8fd86a'], dark: '#4a9440', tuft: ['#4f9a42', '#9be07a'], path: ['#c9a46c', '#b8925e', '#d8b884'], edge: '#8c7a4c', peb: '#e6d2a0' },
+    snow: { g: ['#dfe9f3', '#e8f0f8', '#f2f7fc', '#ffffff'], dark: '#c6d6e6', tuft: ['#c2d2e2', '#ffffff'], path: ['#bccbdb', '#aebfd1', '#cddae6'], edge: '#98aabe', peb: '#e8f0f8' },
+    canyon: { g: ['#b85a34', '#c6673c', '#d27448', '#e08858'], dark: '#9c4a2a', tuft: ['#8a3e22', '#f0a070'], path: ['#7e4228', '#6e3820', '#8e5030'], edge: '#5a2c18', peb: '#b06a40' },
+    spire: { g: ['#7e8a9e', '#8894a8', '#94a0b4', '#a2aec2'], dark: '#6a7486', tuft: ['#6e788a', '#c4ccda'], path: ['#b2bccc', '#a4aebf', '#c4ccd8'], edge: '#5e6878', peb: '#d4dae4' },
+  };
+  const build4 = area => {
+    const W = AREA_BW, H = AREA_BH, zone = area.zone.id, T = T4[zone], R = rng(area.id + 'ip6');
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const P = (col, px, py, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(px | 0, py | 0, w, h); };
+    const disc = (cx, cy, r, col) => { x.fillStyle = col; for (let yy = -r; yy <= r; yy++) { const w = Math.round(Math.sqrt(r * r - yy * yy)); x.fillRect(cx - w, cy + yy, w * 2 + 1, 1); } };
+    const oval = (cx, cy, rx, ry, col) => { x.fillStyle = col; for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (ry * ry)))); x.fillRect(cx - w, cy + yy, w * 2 + 1, 1); } };
+    /* 1) 땅: 저주파 얼룩 + 디더 */
+    const G = T.g.map(hex), img = x.createImageData(W, H), d = img.data, BY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    const ph = R() * 9, ph2 = R() * 9;
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      let v = 0.5 + 0.28 * Math.sin(px / 17 + ph) * Math.sin(py / 21 + ph2) + 0.18 * Math.sin((px * 0.7 + py) / 29 + ph * 2) + (R() - 0.5) * 0.22;
+      if (zone === 'spire') { const tx = px % 16, ty = py % 12, t2 = ((px >> 4) + (py / 12 | 0)) & 1; v = 0.45 + t2 * 0.12 + (R() - .5) * .12; if (tx === 0 || ty === 0) v = 0.02; else if (tx === 1 || ty === 1) v = 0.95; else if (tx === 15 || ty === 11) v = 0.18; }
+      const k = Math.max(0, Math.min(3, Math.floor(v * 4 + (BY[py & 3][px & 3] / 16 - .5) * .6)));
+      const col = G[k], i = (py * W + px) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    /* 2) 풀·질감 (가는 2~3px 무늬) */
+    const tuftN = zone === 'spire' ? 120 : 520;
+    for (let i = 0; i < tuftN; i++) {
+      const sx = R() * W | 0, sy = R() * H | 0;
+      if (zone === 'forest') { P(T.tuft[0], sx, sy + 1); P(T.tuft[0], sx + 2, sy + 1); P(T.tuft[1], sx + 1, sy); }
+      else if (zone === 'snow') { P(R() < .5 ? T.tuft[0] : T.tuft[1], sx, sy, 2, 1); }
+      else if (zone === 'canyon') { P(T.tuft[0], sx, sy, 1, 2); if (R() < .3) P(T.tuft[1], sx + 1, sy); }
+      else { P(T.tuft[R() < .5 ? 0 : 1], sx, sy); }
+    }
+    /* 3) 길: 흔들리는 테두리 + 바퀴자국 + 자갈 */
+    let pp = W / 2; const pathX = [];
+    for (let y = H; y >= 0; y--) { pp += (R() < 0.33 ? -1 : R() < 0.5 ? 1 : 0); pp = Math.max(W * 0.3, Math.min(W * 0.7, pp)); pathX[y] = pp; }
+    for (let y = 0; y <= H; y++) {
+      const p0 = pathX[y], hw = 8 + Math.round(Math.sin(y / 7) * 1.2 + (R() < .15 ? 1 : 0));
+      P(T.edge, p0 - hw - 1, y, hw * 2 + 2, 1); P(T.path[0], p0 - hw, y, hw * 2, 1);
+      P(T.path[1], p0 - hw, y, 2, 1); P(T.path[2], p0 + hw - 3, y, 2, 1);
+      if ((y >> 1) % 3 === 0) { P(T.path[1], p0 - 4, y, 2, 1); P(T.path[1], p0 + 3, y, 2, 1); }
+    }
+    for (let i = 0; i < 90; i++) { const y = R() * H | 0, px = pathX[y] + (R() * 16 - 8); P(T.peb, px, y); P(T.edge, px, y + 1); }
+    /* 4) 장식 배치 */
+    const spots = [];
+    const free = (sx, sy, r) => Math.abs(sx - (pathX[sy | 0] || W / 2)) > 13 + r && spots.every(q => Math.hypot(q[0] - sx, q[1] - sy) > q[2] + r + 2);
+    const place = (r, fn, n) => { for (let k = 0, tries = 0; k < n && tries < 500; tries++) { const sx = 6 + R() * (W - 12), sy = 24 + R() * (H - 48); if (free(sx, sy, r)) { spots.push([sx, sy, r]); fn(sx | 0, sy | 0, R); k++; } } };
+    const shadow = (cx, cy, rx, ry) => { x.globalAlpha = 0.28; oval(cx, cy, rx, ry, '#10142a'); x.globalAlpha = 1; };
+    const rock = (cx, cy, cs) => { shadow(cx + 2, cy + 3, 6, 2); oval(cx, cy, 6, 4, OUT); oval(cx, cy - 1, 5, 3, cs[1]); oval(cx - 1, cy - 2, 3, 2, cs[2]); P(cs[3], cx - 2, cy - 3, 2, 1); P(cs[0], cx + 1, cy + 1, 4, 1); };
+    const pond = (cx, cy, cs) => { oval(cx, cy + 1, 15, 9, OUT); oval(cx, cy, 14, 8, cs[0]); oval(cx, cy, 12, 6, cs[1]); oval(cx - 2, cy - 1, 8, 4, cs[2]); P(cs[3], cx - 6, cy - 2, 4, 1); P(cs[3], cx + 2, cy + 2, 3, 1); P(cs[3], cx + 6, cy - 1, 2, 1); };
+    if (zone === 'forest') {
+      place(16, (cx, cy) => { pond(cx, cy, ['#2c6a8a', '#3f8cc8', '#5aacea', '#d2f0ff']); oval(cx + 6, cy + 3, 2, 1, '#3e9a44'); oval(cx - 7, cy + 2, 2, 1, '#3e9a44'); P('#ffb0d0', cx + 6, cy + 2); }, area.idx ? 1 : 2);
+      const tree = (cx, cy, Rn) => {
+        const r = 7 + (Rn() * 3 | 0); shadow(cx + 3, cy + r - 1, r, 3);
+        P(OUT, cx - 2, cy + 1, 5, r - 1); P('#7a5432', cx - 1, cy + 2, 3, r - 3); P('#5a3c22', cx + 1, cy + 2, 1, r - 3);
+        disc(cx, cy - 2, r + 1, OUT); disc(cx, cy - 2, r, '#2f7a3c'); disc(cx - 1, cy - 3, r - 1, '#3f9446'); disc(cx - 2, cy - 4, r - 3, '#55ac52'); disc(cx - 3, cy - 6, Math.max(1, r - 6), '#7cc86a');
+        for (let k = 0; k < 5; k++) P('#9ee08a', cx - r + 2 + (Rn() * r), cy - 2 - r + 2 + (Rn() * r * .8));
+        P('#256a32', cx + r - 3, cy, 2, 1); P('#256a32', cx + 1, cy + r - 4, 3, 1);
+      };
+      place(10, tree, area.idx ? 44 : 26);
+      place(5, (cx, cy) => { shadow(cx + 2, cy + 3, 5, 2); oval(cx, cy, 6, 4, OUT); oval(cx, cy - 1, 5, 3, '#3a8a40'); oval(cx - 1, cy - 2, 3, 2, '#58ae52'); P('#ff7aa0', cx + 2, cy - 2); P('#ffffff', cx - 2, cy - 1); }, 14);
+      place(4, (cx, cy) => rock(cx, cy, ['#6e6e64', '#a2a296', '#c4c4b8', '#e8e8dc']), 8);
+      for (let i = 0; i < 160; i++) { const sx = R() * W | 0, sy = R() * H | 0; if (Math.abs(sx - (pathX[sy] || 0)) > 12) { const fc = ['#ffffff', '#ffd65c', '#ff9ac0', '#b48cff'][R() * 4 | 0]; P(fc, sx, sy); P('#3e8a3a', sx, sy + 1); } }
+    } else if (zone === 'snow') {
+      place(15, (cx, cy) => { pond(cx, cy, ['#6aa2cc', '#94c8ea', '#bfe2f8', '#ffffff']); P('#ffffff', cx - 4, cy, 1, 1); for (let k = 0; k < 6; k++) P('#7ab0d8', cx + k - 3, cy - 2 + (k & 1)); }, area.idx ? 2 : 3);
+      const pine = (cx, cy, Rn) => {
+        const hgt = 12 + (Rn() * 4 | 0); shadow(cx + 3, cy + 6, 6, 2); P(OUT, cx - 1, cy + 1, 3, 6); P('#6a4a2e', cx, cy + 2, 1, 4);
+        for (let t = 0; t < 3; t++) { const ty = cy - hgt + t * 4 + 2, w = 3 + t * 2;
+          for (let k = 0; k < 6; k++) { const ww = Math.round(w * (k + 1) / 6); P(OUT, cx - ww - 1, ty + k, ww * 2 + 3, 1); P('#2e6a4c', cx - ww, ty + k, ww * 2 + 1, 1); P('#3e8a5e', cx - ww, ty + k, Math.max(1, ww), 1); }
+          P('#ffffff', cx - w + 1, ty + 5, w * 2 - 1, 1); P('#ffffff', cx - 1, ty + 1, 2, 1); P('#e6f0fa', cx + 1, ty + 4, w - 1, 1); }
+      };
+      place(8, pine, area.idx ? 44 : 30);
+      place(6, (cx, cy) => { oval(cx, cy, 9, 3, '#c6d6e6'); oval(cx - 1, cy - 1, 7, 2, '#ffffff'); }, 16);
+      place(4, (cx, cy) => rock(cx, cy, ['#6c7888', '#9aa6b4', '#c0cad6', '#ffffff']), 12);
+      for (let i = 0; i < 140; i++) P('#ffffff', R() * W, R() * H);
+    } else if (zone === 'canyon') {
+      place(13, (cx, cy) => { oval(cx, cy + 1, 13, 8, OUT); oval(cx, cy, 12, 7, '#7a2a18'); oval(cx, cy, 10, 5, '#e8501e'); oval(cx - 1, cy, 7, 3, '#ff9a3a'); oval(cx - 2, cy - 1, 3, 1, '#ffe07a'); P('#fff4c0', cx - 3, cy - 1); }, area.idx ? 4 : 2);
+      const mesa = (cx, cy, Rn) => {
+        const h = 14 + (Rn() * 6 | 0), w = 6 + (Rn() * 2 | 0); shadow(cx + 4, cy + 5, w + 2, 3);
+        P(OUT, cx - w - 1, cy - h - 1, w * 2 + 3, h + 7); P('#a24e2e', cx - w, cy - h, w * 2 + 1, h + 5);
+        P('#c46a40', cx - w, cy - h, 3, h + 5); P('#7e3a20', cx + w - 2, cy - h, 3, h + 5);
+        for (let k = 3; k < h + 5; k += 4) P('#8c4228', cx - w, cy - h + k, w * 2 + 1, 1);
+        P('#d88458', cx - w, cy - h, w * 2 + 1, 2); P('#f0a070', cx - w + 1, cy - h, w, 1);
+      };
+      place(9, mesa, area.idx ? 26 : 30);
+      place(4, (cx, cy) => rock(cx, cy, ['#5a2a18', '#8c4a2e', '#b46a44', '#e09068']), 12);
+      for (let i = 0; i < 45; i++) { let sx = R() * W, sy = R() * H; for (let k = 0; k < 9; k++) { P('#6a2a18', sx, sy); P('#e08a5a', sx + 1, sy); sx += R() * 2 - 1; sy += 1; } }
+      for (let i = 0; i < 80; i++) P(R() < .5 ? '#ffb070' : '#a04a2a', R() * W, R() * H);
+    } else {
+      for (let y = 0; y < H; y++) { const e = 10 + Math.round(4 * Math.sin(y / 9) + 3 * Math.sin(y / 23)); P('#cfe6f8', 0, y, e, 1); P('#cfe6f8', W - e, y, e, 1); P('#ffffff', 0, y, e - 3, 1); P('#ffffff', W - e + 3, y, e - 3, 1); P('#5e6878', e, y, 1, 1); P('#5e6878', W - e - 1, y, 1, 1); }
+      for (let i = 0; i < 16; i++) { const cy = R() * H | 0, cx = R() < .5 ? 6 : W - 6; oval(cx, cy, 9, 3, '#dfeefa'); oval(cx - 1, cy - 1, 7, 2, '#ffffff'); }
+      const col = (cx, cy) => { shadow(cx + 3, cy + 7, 8, 2); P(OUT, cx - 6, cy - 16, 12, 23); P('#c6ced9', cx - 5, cy - 15, 10, 21); P('#e8eef6', cx - 5, cy - 15, 2, 21); P('#9ea8b8', cx + 2, cy - 15, 3, 21);
+        P('#aeb8c6', cx - 2, cy - 15, 1, 21); P('#aeb8c6', cx + 1, cy - 15, 1, 21); P(OUT, cx - 8, cy - 18, 16, 4); P('#dfe5ee', cx - 7, cy - 17, 14, 2); P(OUT, cx - 8, cy + 5, 16, 3); P('#b4bccb', cx - 7, cy + 5, 14, 2); };
+      place(8, col, area.idx ? 24 : 20);
+      place(4, (cx, cy) => { x.globalAlpha = .25; disc(cx, cy - 2, 6, '#7ee0ff'); x.globalAlpha = 1; P(OUT, cx - 3, cy - 8, 7, 11); P('#4ab8e0', cx - 2, cy - 7, 5, 9); P('#7ee0ff', cx - 2, cy - 7, 3, 8); P('#e0fbff', cx - 1, cy - 6, 1, 4); P(OUT, cx - 1, cy - 9, 3, 1); }, 18);
+    }
+    return c;
+  };
+  const baseAM6 = buildAreaMap;
+  buildAreaMap = area => (area && area.zone && BASE4[area.zone.id] && !area.castle && !area.ocean && T4[area.zone.id]) ? build4(area) : baseAM6(area);
 }
 
 /* ====================================================================================
