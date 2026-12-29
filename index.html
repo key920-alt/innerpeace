@@ -221,6 +221,48 @@ nav.bot .badge{position:absolute;top:-8px;right:-4px;min-width:18px;height:18px;
 <script src="f.js"></script>
 <script src="c.js"></script>
 <script src="d.js"></script>
+<style id="skin-2">
+/* 12/29 리디자인 5단계: 게임 화면 UI (타이틀과 같은 톤) */
+:root{--ink:#0e1026;--ink2:#15173a;--iron:#35356a;--iron2:#50508e;--txt:#e8e8fb;--dim:#9c9cc6}
+#app{background:var(--ink)}
+.btn{border-radius:12px}
+.btn.pri{background:linear-gradient(#ff9a55,#c4481e);border-color:transparent;color:#fff;box-shadow:0 3px 0 #6a1f10,inset 0 2px 0 rgba(255,230,190,.55);text-shadow:0 1px 0 #7a2810}
+.btn.pri:active{transform:translateY(2px);box-shadow:0 1px 0 #6a1f10,inset 0 2px 0 rgba(255,230,190,.55)}
+.btn.gold{border-radius:12px;box-shadow:0 3px 0 #6a4810,inset 0 2px 0 rgba(255,250,220,.6)}
+.plate,.card,.zone,.stat,.slot{border-radius:14px}
+.card{background:linear-gradient(#1c1e48,#13153a);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.zone{background:rgba(20,22,56,.85)}
+.area{border-radius:10px;background:rgba(10,12,34,.85)}
+.cell{border-radius:10px;background:rgba(10,12,34,.9)}
+.stat .plus{border-radius:10px}
+.kv{border-bottom-color:#25275a}
+.hdr{background:linear-gradient(#1c1e48,#121436);border-bottom:2px solid var(--iron);box-shadow:inset 0 -1px 0 var(--iron2)}
+.hdr h2{color:#fff0d8;text-shadow:0 2px 0 #3a1420}
+.sq{border-radius:10px}
+.fslot{border-radius:12px}
+.forge-fire{border-radius:14px}
+.hud{border-radius:14px;background:rgba(14,16,40,.82);backdrop-filter:blur(2px)}
+.hud canvas{border-radius:10px;background:radial-gradient(#2c2c62,#16163a)}
+.bar{border-radius:6px;overflow:hidden}
+#mm-btn{border-radius:14px;background:rgba(14,16,40,.82)}
+#mm{border-radius:9px}
+.pill{border-radius:999px;background:rgba(14,16,40,.82)}
+.chips span{border-radius:999px;padding:1px 8px;background:rgba(14,16,40,.78)}
+#logbox div{border-radius:8px;background:rgba(14,16,40,.6)}
+#bossbar .bar{border-radius:7px}
+#atk{background:linear-gradient(#ff9a55,#c4481e);box-shadow:0 4px 0 #6a1f10,inset 0 2px 0 rgba(255,230,190,.6);color:#fff;text-shadow:0 1px 0 #7a2810}
+#atk:active{transform:translateY(2px)}
+.skb{background:rgba(14,16,40,.86)}
+nav.bot{background:linear-gradient(rgba(20,22,56,.96),rgba(10,12,30,.98));border-top:2px solid var(--iron)}
+nav.bot button{border-radius:12px;background:rgba(24,26,64,.9)}
+nav.bot .badge{border-radius:999px}
+#b-auto{border-radius:12px}
+#b-menu,#b-chat{border-radius:12px;background:rgba(14,16,40,.82)}
+#chatbar{background:var(--ink)}
+#chat-in{border-radius:12px}
+#toast{border-radius:12px;background:rgba(14,16,40,.94)}
+#sheet{background:linear-gradient(#141638,var(--ink) 40%)}
+</style>
 <style id="skin-1">
 /* 12/29 리디자인 1단계: 타이틀 · 캐릭터 고르기 · 캐릭터 만들기 (배경 t_bg.png = tools/title_bg.py) */
 #s-title,#s-select,#s-create{--r:12px;--sun:#ff8a4a;--sun2:#c4481e;--sunD:#6a1f10;--glass:rgba(10,13,32,.72);--ring:#3a3a6a;--goldR:#ffd65c}

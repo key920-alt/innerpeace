@@ -1359,21 +1359,41 @@ function castleBossTick(m, dt, d) {
 화면 크기·충돌은 그대로. 손질한 그림은 HDSPR[모양]에 넣으면 자동 대신 그걸 씀
 ==================================================================================== */
 const HDSPR = {};
+let EPX_ON = true;
 {
   const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
   const mix = (a, b, t) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t));
   const HI = [255, 250, 235], SH = [26, 20, 52];
   const lum = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
-  const hd = (rows, pal) => {
-    const w = Math.max(...rows.map(r => r.length)), h = rows.length, W2 = w * 2, H2 = h * 2;
+  const hd = (rows, pal, pre) => {
+    let w = Math.max(...rows.map(r => r.length)), h = rows.length, W2 = w * 2, H2 = h * 2;
+    if (pre) { w = rows[0].length / 2; h = rows.length / 2; W2 = rows[0].length; H2 = rows.length; }
     const at = (x, y) => (x < 0 || y < 0 || x >= W2 || y >= H2) ? '.' : ((rows[y >> 1] || '')[x >> 1] || '.');
     const has = ch => !!pal[ch];
-    const lab = [];
-    for (let y = 0; y < H2; y++) { lab.push([]); for (let x = 0; x < W2; x++) lab[y].push(has(at(x, y)) ? at(x, y) : '.'); }
+    /* Scale2x(EPX): 계단 모양 대각선을 1px 매끈한 선으로 */
+    const o = (x, y) => { const ch = (rows[y] || '')[x]; return ch && has(ch) ? ch : '.'; };
+    const lab = []; for (let y = 0; y < H2; y++) lab.push(new Array(W2).fill('.'));
+    if (pre) { for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const ch = rows[y][x]; lab[y][x] = has(ch) ? ch : '.'; }
+      /* 손질본: 바깥 외곽선 1px 자동 */
+      const add = []; for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (lab[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = (lab[y + dy] || [])[x + dx]; return q && q !== '.' && q !== 'O'; })) add.push([x, y]);
+      add.forEach(([x, y]) => lab[y][x] = 'O'); }
+    for (let y = 0; y < (pre ? 0 : h); y++) for (let x = 0; x < w; x++) {
+      const P0 = o(x, y), A = o(x, y - 1), Bq = o(x + 1, y), Cq = o(x - 1, y), D = o(x, y + 1);
+      let e1 = P0, e2 = P0, e3 = P0, e4 = P0;
+      if (EPX_ON) {
+        if (Cq === A && Cq !== D && A !== Bq) e1 = A;
+        if (A === Bq && A !== Cq && Bq !== D) e2 = Bq;
+        if (D === Cq && D !== Bq && Cq !== A) e3 = Cq;
+        if (Bq === D && Bq !== A && D !== Cq) e4 = D;
+        /* 바깥(투명) 쪽으로만 깎고, 안쪽 무늬는 원본 유지 */
+        if (P0 !== '.' && P0 !== 'O') { if (e1 !== 'O' && e1 !== '.') e1 = P0; if (e2 !== 'O' && e2 !== '.') e2 = P0; if (e3 !== 'O' && e3 !== '.') e3 = P0; if (e4 !== 'O' && e4 !== '.') e4 = P0; }
+      }
+      lab[y * 2][x * 2] = e1; lab[y * 2][x * 2 + 1] = e2; lab[y * 2 + 1][x * 2] = e3; lab[y * 2 + 1][x * 2 + 1] = e4;
+    }
     const L = (x, y) => (x < 0 || y < 0 || x >= W2 || y >= H2) ? '.' : lab[y][x];
     /* 외곽선 1px: 바깥과 닿지 않는 안쪽 외곽선 칸은 옆 색으로 */
     const fin = lab.map(r => r.slice());
-    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+    for (let y = 0; y < (pre ? 0 : H2); y++) for (let x = 0; x < W2; x++) {
       if (lab[y][x] !== 'O') continue;
       const n = [L(x - 1, y), L(x + 1, y), L(x, y - 1), L(x, y + 1)];
       if (n.includes('.') || n.every(c => c === 'O')) continue;
@@ -1406,9 +1426,10 @@ const HDSPR = {};
         }
         /* 눈: 어두운 1칸짜리 부위의 왼쪽 위에 반짝임 */
         if (dark && (x & 1) === 0 && (y & 1) === 0 && ch !== 'O') {
-          const ox = x >> 1, oy = y >> 1, r0 = rows[oy] || '';
+          if (pre) { if (ch === 'E' && F(x - 1, y) !== 'E' && F(x, y - 1) !== 'E') col = [255, 255, 255]; }
+          else { const ox = x >> 1, oy = y >> 1, r0 = rows[oy] || '';
           const solo = (r0[ox - 1] || '.') !== ch && (r0[ox + 1] || '.') !== ch;
-          if (solo && (ch === 'E' || ch === 'e')) col = [255, 255, 255];
+          if (solo && (ch === 'E' || ch === 'e')) col = [255, 255, 255]; }
         }
       }
       const i = (y * W2 + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
@@ -1428,15 +1449,71 @@ const HDSPR = {};
     c._hd = 2; return { c, white: wc, w: w / 2, h: h / 2, hd: 2 };
   };
   window.HD_MOB = hd;
+  const mir = half => { const r = half.map(l => l + [...l].reverse().join('')); const W = r[0].length + 2; return ['.'.repeat(W), ...r.map(l => '.' + l + '.'), '.'.repeat(W)].concat(r.length % 2 ? [] : []); };
+  HDSPR.queen = mir([
+    ".............G", "..........G..G", "..........GGGG", ".........OHHHH", "WW.......HHHHH", "WWW.....HHSSSS", "WWWW....HSSSSS",
+    "WGWWW...HSSESS", "WWGWWW..HSSEES", ".WWGWW..HSSSSS", "..WWGWW..HSSSS", "...WWWW...OSSS", "....WWW..DDDDD", ".....WW.DDDDDD",
+    "......WDDDDDDG", "......DDDDDDGG", ".....DDDDDDDDD", ".....DDDDDDDDD", "....DDDDDDDDDD", "....DDDDDDDDDD", "...DDDDDDDDDDD",
+    "...DDDDDDDDDDD", "..DDDDDDDDDDDD", "..OOOOOOOOOOOO"]);
+  HDSPR.dragon = mir([
+    "....H...........", "....HH..........", ".....HH.........", ".....HHH...GGGGG", "......HHGGGGGGGG", "......GGGGGGGGGG",
+    ".....GGGGGEEGGGG", ".....GGGGGEEGGGG", ".....GGGGGGGGGGG", "......GGGGTGGTGT", ".......GGGGGGGGG", "H.......GGGGGGGG",
+    "WH......GGGGGGGG", "WWH...GGGGGGBBBB", "WWWH.GGGGGGBBBBB", "WWWWHGGGGGBBBBBB", "WWWWWGGGGGBBBBBB", ".WWWWWGGGGBBBBBB",
+    "..WWWWGGGGBBBBBB", "...WWWGGGGGBBBBB", "....WWGGGGGGBBBB", ".....GGG.GGGGGGG", ".....GGG..GGGGGG", "....GGGG...GGGGG",
+    "............GGGG", ".............GGG", "..............GG", "...............G"]);
+  HDSPR.golem = mir([
+    "......RRRRRR", ".....RRRRRRR", "....RRRRRRRR", "....RRRRREER", "....RRRRREER", "....RORRRRRR", ".....RRRRRRR",
+    "RRRR..RRRRRR", "RRRRR.RORRRR", "RRRRRRRRRRRR", "RRORRRRRRRLL", "RRRR.RRRRLLL", "RRRR.RRRRLLL", "RRRR.RRRORLL",
+    "RRR..RRRRRRR", "RRL...RRRRRR", "RR....RRRRRR", ".......RRRRR", "......RRRR..", "......RRRR..", "......RORR..",
+    ".....RRRRR..", ".....RRRRR..", "............"]);
   const baseMobSpr = mobSprite;
   mobSprite = id => {
     const old = SPRITE_CACHE[id];
     if (old && old.hd) return old;
     const shape = MOB_SHAPE[id], rows = SPR[shape], pal = MOBPAL[id];
     if (!rows || !pal) return baseMobSpr(id);
-    let n; try { n = HDSPR[shape] ? fromHand(shape, { O: OUT, ...pal }) : hd(rows, { O: OUT, ...pal }); } catch (e) { return baseMobSpr(id); }
+    let n; try { n = HDSPR[shape] ? hd(HDSPR[shape], { O: OUT, ...pal }, true) : hd(rows, { O: OUT, ...pal }); } catch (e) { return baseMobSpr(id); }
     if (old) { Object.assign(old, n); return old; }
     return (SPRITE_CACHE[id] = n);
   };
   for (const k of Object.keys(SPRITE_CACHE)) if (MOBPAL[k] && MOB_SHAPE[k]) mobSprite(k);
+}
+
+/* ====================================================================================
+12/29 🎨 리디자인 4단계: 사냥터·광장 배경 마감 — 물체 아래 1px 그림자, 구름 그림자·햇빛 얼룩, 채도 보정 (모든 맵 공통)
+==================================================================================== */
+{
+  const polish = (c, seed) => {
+    if (!c || !c.getContext || c._pol) return c;
+    try {
+      const W0 = c.width, H0 = c.height, x = c.getContext('2d'), img = x.getImageData(0, 0, W0, H0), d = img.data, src = new Uint8ClampedArray(d);
+      const L = i => (src[i] * 299 + src[i + 1] * 587 + src[i + 2] * 114) / 255000;
+      const s = (seed || 1) * 0.37;
+      for (let y = 0; y < H0; y++) for (let x0 = 0; x0 < W0; x0++) {
+        const i = (y * W0 + x0) * 4; if (src[i + 3] === 0) continue;
+        const l = L(i);
+        let k = 1;
+        /* 물체 그림자: 왼쪽 위가 어두운 외곽선이면 1px 어둡게 */
+        if (l > 0.16 && y > 0 && x0 > 0) {
+          const dk = (dx, dy) => { const yy = y - dy, xx = x0 - dx; if (yy < 0 || xx < 0) return false; return L((yy * W0 + xx) * 4) < 0.12; };
+          if (dk(1, 1) || dk(0, 1)) k *= 0.72; else if (dk(2, 2) || dk(1, 2)) k *= 0.86;
+        }
+        /* 구름 그림자·햇빛 얼룩 (부드러운 저주파) */
+        const n = Math.sin(x0 / 23 + s) * Math.sin(y / 31 + s * 1.7) + 0.6 * Math.sin((x0 + y) / 47 + s * 2.3);
+        k *= 1 + n * 0.075;
+        let r = src[i] * k, g = src[i + 1] * k, b = src[i + 2] * k;
+        /* 채도 + 색 보정: 밝은 곳은 따뜻하게, 어두운 곳은 차갑게 */
+        const m = (r + g + b) / 3; r = m + (r - m) * 1.12; g = m + (g - m) * 1.12; b = m + (b - m) * 1.12;
+        const lt = m / 255; r += (lt - 0.45) * 14; b -= (lt - 0.45) * 16;
+        d[i] = r; d[i + 1] = g; d[i + 2] = b;
+      }
+      x.putImageData(img, 0, 0); c._pol = 1;
+    } catch (e) {}
+    return c;
+  };
+  const baseAM = buildAreaMap;
+  buildAreaMap = area => polish(baseAM(area), area && area.id ? [...area.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) : 1);
+  const basePM = buildPlazaMap;
+  buildPlazaMap = () => polish(basePM(), 7);
+  if (typeof plazaImg !== 'undefined' && plazaImg) { plazaImg = buildPlazaMap(); if (W && W.isPlaza) W.img = plazaImg; }
 }
