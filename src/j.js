@@ -653,8 +653,8 @@ DUEL_QUIT.addEventListener('click', e => {
 });
 const duelUi = on => { DUEL_HUD.style.display = on ? 'block' : 'none'; DUEL_QUIT.style.display = on ? 'block' : 'none'; DUEL.arm = 0; DUEL_QUIT.textContent = '🏳️ 포기'; DUEL_QUIT.style.borderColor = '#93a3b8'; };
 const darkSpr = sp => {
-  const c = document.createElement('canvas'); c.width = sp.w; c.height = sp.h;
-  const x = c.getContext('2d'); x.drawImage(sp.c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(28,8,58,0.45)'; x.fillRect(0, 0, sp.w, sp.h);
+  const cw = sp.c.width, ch = sp.c.height, c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const x = c.getContext('2d'); x.drawImage(sp.c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(28,8,58,0.45)'; x.fillRect(0, 0, cw, ch);
   return { c, white: sp.white, w: sp.w, h: sp.h };
 };
 const ensureDuelArea = () => {
@@ -1307,4 +1307,49 @@ function castleBossTick(m, dt, d) {
       try { sfx('ui'); } catch (e) {} closeSheetG(); if (!W || W.id !== b.dataset.cgo) enterArea(b.dataset.cgo);
     });
   }).observe(document.querySelector('#sh-body'), { childList: true, subtree: true });
+}
+
+/* ====================================================================================
+12/29 🎨 리디자인 2단계: 캐릭터 2배 해상도 도트 (24x28 그림, 화면 크기·충돌은 그대로 12x14) — 원본: tools/chars.py
+==================================================================================== */
+{
+  const CG = {"archer":["..........OOOOO.........","........OOJJJHHOO.......",".......OJJHHHHHHHO......","......OJHHHHHHHHHhO.....",".....OJHHHhHHHHHHhhO..OO",".....OHHHhHHHHhHHHhO.OWO",".....OHHhHhHHHhHhHhOZOwO",".....OHhShhSSShSShhOZOWO","....OOhSSSSSSSSSSShOZOwO","....OSOSSSSEeSSEeSSOZOWO","....OSOSSSSEESSEESSOZOwO",".....OOskSSSSSSSSksOZOWO","......OsSSSSSMSSSsO.ZOwO",".......OOssSSSssOO..ZOWO","......OCUUUTTTKKCO..ZOwO",".....OCUUTTTKKTTTCO.OSSO","....OSCUTTKKTTTTTCOOOSSO","....OSCTKKTTTTTTTTCOZOwO","....OsOKTTTTTTTTTCO.ZOWO",".....OOyGYGGGGGGGyO.ZOwO","......OCTTTTTTTTCO..ZOWO","......OCCTTTTTTCCO..ZOwO","......OPPPPOOPPPPO...OWO","......OPpPPO.OPpPO....OO","......OPpPO..OPpPO......","......OBBBO..OBBBO......",".....OBBbBO..OBBbBO.....",".....OOOOO...OOOOOO....."],"sword":["..........OOOOO.........","........OOJJJHHOO.......",".......OJJHHHHHHHO......","......OJHHHHHHHHHhO.....",".....OJHHHhHHHHHHhhO....",".....OHHHhHHHHhHHHhO.OO.",".....OHHhHhHHHhHhHhOOLAO",".....OHhShhSSShSShhOOLAO","....OOhSSSSSSSSSSShOOLAO","....OSOSSSSEeSSEeSSOOLAO","....OSOSSSSEESSEESSOOLAO",".....OOskSSSSSSSSksOOLAO","......OsSSSSSMSSSsO.OLAO",".......OOssSSSssOO..OLAO","......OALLTTTTTALO..OLAO",".....OALAUTTYTTTAaO.OLAO","....OSAaUUTYGYTTTaAOOLaO","....OSOTUTTTGTTTTCOOyYGy","....OsOTTTTTTTTTTCO.OSSO",".....OOyGYGGGGGGGyO.OKKO","......OCTTTTTTTTCO..OKKO","......OCCTTTTTTCCO...yO.","......OPPPPOOPPPPO...OO.","......OPpPPO.OPpPO......","......OPpPO..OPpPO......","......OBBBO..OBBBO......",".....OBBbBO..OBBbBO.....",".....OOOOO...OOOOOO....."],"fighter":["..........OOOOO.........","........OOJJJHHOO.......",".......OJJHHHHHHHO......","......OJHHHHHHHHHhO.....",".....ORRRRRRRRRRRRRO.O..",".....OrrrrrrrrrrrrrOORO.",".....OHHhHhHHHhHhHhOORrO",".....OHhShhSSShSShhO.OrO","....OOhSSSSSSSSSSShO..O.","....OSOSSSSEeSSEeSSO....","....OSOSSSSEESSEESSO....",".....OOskSSSSSSSSksO....","......OsSSSSSMSSSsO.....",".......OOssSSSssOO......","....OO.OUUUSSTTTO.OO....","...ORROOUUTSSTTTOORRO...","..ORRRRSUTTSTTTCSRRRRO..","..ORrRRSTTTTTTTCSRRrRO..","...OrrOOTTTTTTTCOOrrO...","....OO.OyGYGGGGyO.OO....","......OCTTTTTTTTCO......","......OCCTTTTTTCCO......","......OPPPPOOPPPPO......","......OPpPPO.OPpPO......","......OPpPO..OPpPO......","......OBBBO..OBBBO......",".....OBBbBO..OBBbBO.....",".....OOOOO...OOOOOO....."],"mage":["...........OO...........","..........OUTO..........",".........OUTTCO.........","........OUTTTCCO.....OO.",".......OUTTTTCCO....OqQO","......OUTTTTTTCCO..OqQQO",".....OUTGYGGGGyCCO.OQQQO","...OOOOOOOOOOOOOOOOOOQOO",".....OJHHSSSSSSShHO.OwO.","....OSOJSSSEeSSEeSO.OWO.","....OSOHSSSEESSEESO.OwO.",".....OOHkSSSSSSSSkO.OWO.","......OhsSSSSMSSSsO.OwO.",".......OOssSSSssOO..OWO.","......OUUUTTTTTTCO..OwO.",".....OUUTTTTGTTTTCO.OWO.","....OSUTTTTTGTTTTCOOSSO.","....OSOTTTTTGTTTTTCOSSO.","....OsOTTTTTTTTTTTCOOWO.",".....OOyGYGGGGGGGyO.OwO.",".....OUTTTTTTTTTTCO.OWO.",".....OUTTTTTTTTTTCCOOwO.","....OUTTTTTTTTTTTTCOOWO.","....OCCCCCCCCCCCCCDO.OO.",".....OOOOOOOOOOOOOO.....","......OBBO...OBBO.......",".....OBBbO...OBBbO......",".....OOOO....OOOOO......"]}, CB = {"O":"#1a1428","S":"#f8dcc2","s":"#dca888","k":"#f4a8a0","E":"#1e325a","e":"#ffffff","M":"#b8605a","G":"#e8c668","Y":"#fff2b0","y":"#a8822e","P":"#2e3850","p":"#1c2436","B":"#6a4a30","b":"#43301e","W":"#b47c44","w":"#7a5028","Z":"#eceef6","A":"#b4bece","L":"#f0f6ff","a":"#6a7488","K":"#785a32","R":"#dc3c3c","r":"#8a2424","Q":"#7ee0ff","q":"#e6fcff"};
+  const hls = hex => { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, l, 0];
+    const d = mx - mn, s = l <= .5 ? d / (mx + mn) : d / (2 - mx - mn), rc = (mx - r) / d, gc = (mx - g) / d, bc = (mx - b) / d;
+    let h = r === mx ? bc - gc : g === mx ? 2 + rc - bc : 4 + gc - rc; h = ((h / 6) % 1 + 1) % 1; return [h, l, s]; };
+  const v = (m1, m2, h) => { h = ((h % 1) + 1) % 1; if (h < 1 / 6) return m1 + (m2 - m1) * h * 6; if (h < .5) return m2; if (h < 2 / 3) return m1 + (m2 - m1) * (2 / 3 - h) * 6; return m1; };
+  const rgb = (h, l, s) => { if (!s) return [l, l, l]; const m2 = l <= .5 ? l * (1 + s) : l + s - l * s, m1 = 2 * l - m2; return [v(m1, m2, h + 1 / 3), v(m1, m2, h), v(m1, m2, h - 1 / 3)]; };
+  const ramp = hex => { const [h, l, s] = hls(hex); return [1.28, 1, .78, .6].map(k => { const L = Math.max(0, Math.min(.96, k <= 1 ? l * k : l + (1 - l) * (k - 1) * 1.3)), S = Math.min(1, s * (k < 1 ? 1.05 : .95));
+    return '#' + rgb(h, L, S).map(x => ('0' + Math.floor(x * 255).toString(16)).slice(-2)).join(''); }); };
+  const build = (job, hair, cloth) => {
+    const rows = CG[job] || CG.archer, [J, H, h, g] = ramp(HAIRS[hair].c), [U, T, C, D] = ramp(CLOTHS[cloth].c), p = { ...CB, J, H, h, g, U, T, C, D };
+    const c = document.createElement('canvas'); c.width = 24; c.height = 28; const x = c.getContext('2d');
+    rows.forEach((row, y) => { for (let i = 0; i < row.length; i++) { const col = p[row[i]]; if (col) { x.fillStyle = col; x.fillRect(i, y, 1, 1); } } });
+    const wc = document.createElement('canvas'); wc.width = 24; wc.height = 28; const wx = wc.getContext('2d'); wx.drawImage(c, 0, 0);
+    wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, 24, 28);
+    c._hd = 2;
+    return { c, white: wc, w: 12, h: 14, hd: 2 };
+  };
+  const baseChar = charSprite;
+  charSprite = (job, hair, cloth) => {
+    const key = job + hair + cloth, old = SPRITE_CACHE[key];
+    if (old && old.hd) return old;
+    if (!CG[job] || !HAIRS[hair] || !CLOTHS[cloth]) return baseChar(job, hair, cloth);
+    const n = build(job, hair, cloth);
+    if (old) { Object.assign(old, n); return old; }   /* 미리 만들어 둔 NPC 그림 객체도 그대로 새 그림으로 */
+    return (SPRITE_CACHE[key] = n);
+  };
+  /* 이미 캐시된 캐릭터 그림(광장 NPC·관리자 등) 교체 */
+  for (const k of Object.keys(SPRITE_CACHE)) { const m = /^(archer|sword|fighter|mage)(\d)(\d)$/.exec(k); if (m) charSprite(m[1], +m[2], +m[3]); }
+  /* 미리보기 캔버스(캐릭터 고르기·만들기·얼굴)는 1배 크기로 그리므로, 2배 그림이면 캔버스를 2배로 키워서 그대로 그림 */
+  const baseDraw = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (img, ...a) {
+    const k = img && img._hd;
+    if (k && a.length === 2 && this.canvas.width * k === img.width) {
+      const cv = this.canvas; cv.width *= k; cv.height *= k; this.imageSmoothingEnabled = false;
+      return baseDraw.call(this, img, a[0] * k, a[1] * k);
+    }
+    return baseDraw.call(this, img, ...a);
+  };
 }

@@ -221,5 +221,50 @@ nav.bot .badge{position:absolute;top:-8px;right:-4px;min-width:18px;height:18px;
 <script src="f.js"></script>
 <script src="c.js"></script>
 <script src="d.js"></script>
+<style id="skin-1">
+/* 12/29 리디자인 1단계: 타이틀 · 캐릭터 고르기 · 캐릭터 만들기 (배경 t_bg.png = tools/title_bg.py) */
+#s-title,#s-select,#s-create{--r:12px;--sun:#ff8a4a;--sun2:#c4481e;--sunD:#6a1f10;--glass:rgba(10,13,32,.72);--ring:#3a3a6a;--goldR:#ffd65c}
+#s-title{background:#0a0d26 url(t_bg.png) center top/cover no-repeat;image-rendering:pixelated}
+#s-title .bg{display:none}
+#s-title .shade{background:linear-gradient(rgba(10,13,38,0) 0,rgba(10,13,38,0) 52%,rgba(8,10,24,.55) 66%,rgba(6,8,20,.9) 84%)}
+#s-title .em{filter:drop-shadow(0 0 18px rgba(255,190,120,.55)) drop-shadow(0 0 4px rgba(126,224,255,.5))}
+#s-title .wm{filter:drop-shadow(0 3px 0 #2a0f1a) drop-shadow(0 0 14px rgba(255,140,80,.55))}
+#s-title .kr{text-shadow:0 2px 0 #3a1420,0 0 14px rgba(255,150,90,.7)}
+#s-title .sub{color:#ffd9a0;letter-spacing:6px;text-shadow:0 1px 0 #3a1420,0 0 10px #1a0c24}
+#s-title .sub::before,#s-title .sub::after{content:'';display:inline-block;width:22px;height:1px;margin:0 10px;vertical-align:middle;background:linear-gradient(90deg,transparent,#ffd9a0)}
+#s-title .sub::after{background:linear-gradient(90deg,#ffd9a0,transparent)}
+#s-title .tag{margin-top:6px;color:#f0e8ff;text-shadow:0 1px 2px #120c24,0 0 8px #120c24,0 0 14px #120c24}
+#s-title .go{gap:9px}
+#s-title .go input{height:50px!important;border-radius:var(--r)!important;background:var(--glass)!important;border:2px solid var(--ring)!important;padding:0 14px!important;color:#fff!important;backdrop-filter:blur(3px)}
+#s-title .go input:focus{border-color:var(--sun)!important;outline:none}
+#s-title .btn,#s-select .btn,#s-create .btn{border-radius:var(--r);border:0;background:var(--glass);box-shadow:inset 0 0 0 2px var(--ring);color:#dfe6ff;font-weight:800}
+#s-title .btn.pri,#s-select .btn.pri,#s-create .btn.pri{background:linear-gradient(#ff9a55,var(--sun2));color:#fff;box-shadow:0 4px 0 var(--sunD),inset 0 2px 0 rgba(255,230,190,.6);text-shadow:0 1px 0 #7a2810;letter-spacing:1px}
+#s-title .btn:active,#s-select .btn:active,#s-create .btn:active{transform:translateY(2px)}
+#s-title .btn.pri:active,#s-select .btn.pri:active,#s-create .btn.pri:active{box-shadow:0 2px 0 var(--sunD),inset 0 2px 0 rgba(255,230,190,.6)}
+#s-title .btn:disabled{opacity:.45}
+#s-title #l-solo{box-shadow:inset 0 0 0 2px #6a5a9a;color:#fff}
+#s-select,#s-create{background:#0a0d26 url(t_bg.png) center top/cover no-repeat;image-rendering:pixelated}
+#s-select::before,#s-create::before{content:'';position:absolute;inset:0;background:linear-gradient(rgba(8,10,28,.62),rgba(8,10,26,.9) 40%,rgba(6,8,20,.96));pointer-events:none}
+#s-select>*,#s-create>*{position:relative}
+#s-select .title{color:#fff0d8;text-shadow:0 2px 0 #3a1420,0 0 14px rgba(255,150,90,.6)}
+.slot{border-radius:var(--r);border:0!important;background:rgba(14,18,44,.82)!important;box-shadow:inset 0 0 0 2px var(--ring)}
+.slot.sel{box-shadow:inset 0 0 0 2px var(--goldR),0 0 18px rgba(255,180,90,.35)!important;background:rgba(40,28,60,.9)!important}
+.slot.empty{box-shadow:inset 0 0 0 2px rgba(120,110,190,.5);background:rgba(10,13,32,.45)!important;color:#c8c0ee}
+.slot canvas{border-radius:10px;border:0!important;background:radial-gradient(#2a2a5a,#121430)!important;box-shadow:inset 0 0 0 2px #2a2a52}
+#s-create .hdr{background:transparent;border:0;box-shadow:none}
+#s-create .hdr h2{color:#fff0d8;text-shadow:0 2px 0 #3a1420}
+#s-create .sq{border-radius:10px;border:0;background:var(--glass);box-shadow:inset 0 0 0 2px var(--ring)}
+#s-create .body>div:first-child>div:first-child{background:radial-gradient(#ffd08a 0,#c46a3a 45%,#3a1a2a 75%)!important;border:0!important;height:16px!important;box-shadow:0 0 24px rgba(255,160,90,.55)}
+#c-prev{filter:drop-shadow(0 0 12px rgba(255,180,110,.55))!important}
+#c-jobline{color:#ffd9a0!important}
+#s-create .lab{color:#c8b8f0;letter-spacing:1px}
+.job{border-radius:var(--r);border:0;background:rgba(14,18,44,.85);box-shadow:inset 0 0 0 2px var(--ring)}
+.job.on{background:rgba(60,36,60,.92);box-shadow:inset 0 0 0 2px var(--goldR),0 0 14px rgba(255,180,90,.35)}
+.stats5 div{border-radius:8px;border:0;background:rgba(10,13,32,.75);box-shadow:inset 0 0 0 1px #2e2e58}
+.sw{border-radius:50%;border:0;box-shadow:0 0 0 2px #0a0d26,0 0 0 3px #4a4a7a}
+.sw.on{border:0;box-shadow:0 0 0 2px #0a0d26,0 0 0 5px var(--goldR)}
+#c-name{border-radius:var(--r);background:var(--glass);border:2px solid var(--ring)}
+#c-name:focus{border-color:var(--sun);outline:none}
+</style>
 </body>
 </html>
