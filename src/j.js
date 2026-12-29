@@ -1353,3 +1353,90 @@ function castleBossTick(m, dt, d) {
     return baseDraw.call(this, img, ...a);
   };
 }
+
+/* ====================================================================================
+12/29 🎨 리디자인 3단계: 몬스터·보스·펫 자동 2배 도트 — 외곽선 1px, 위·왼쪽 하이라이트, 아래·오른쪽 그림자(디더), 눈 반짝임
+화면 크기·충돌은 그대로. 손질한 그림은 HDSPR[모양]에 넣으면 자동 대신 그걸 씀
+==================================================================================== */
+const HDSPR = {};
+{
+  const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const mix = (a, b, t) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t));
+  const HI = [255, 250, 235], SH = [26, 20, 52];
+  const lum = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+  const hd = (rows, pal) => {
+    const w = Math.max(...rows.map(r => r.length)), h = rows.length, W2 = w * 2, H2 = h * 2;
+    const at = (x, y) => (x < 0 || y < 0 || x >= W2 || y >= H2) ? '.' : ((rows[y >> 1] || '')[x >> 1] || '.');
+    const has = ch => !!pal[ch];
+    const lab = [];
+    for (let y = 0; y < H2; y++) { lab.push([]); for (let x = 0; x < W2; x++) lab[y].push(has(at(x, y)) ? at(x, y) : '.'); }
+    const L = (x, y) => (x < 0 || y < 0 || x >= W2 || y >= H2) ? '.' : lab[y][x];
+    /* 외곽선 1px: 바깥과 닿지 않는 안쪽 외곽선 칸은 옆 색으로 */
+    const fin = lab.map(r => r.slice());
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+      if (lab[y][x] !== 'O') continue;
+      const n = [L(x - 1, y), L(x + 1, y), L(x, y - 1), L(x, y + 1)];
+      if (n.includes('.') || n.every(c => c === 'O')) continue;
+      const cnt = {}; n.forEach(c => { if (c !== 'O' && c !== '.') cnt[c] = (cnt[c] || 0) + 1; });
+      const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (best) fin[y][x] = best;
+    }
+    const F = (x, y) => (x < 0 || y < 0 || x >= W2 || y >= H2) ? '.' : fin[y][x];
+    /* 부위별 영역(같은 색 묶음) 범위 → 왼쪽 위 빛 기준 4단 그라데이션 */
+    const bb = {};
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const ch = fin[y][x]; if (ch === '.' || ch === 'O') continue; const q = bb[ch] || (bb[ch] = [x, y, x, y, 0]); q[0] = Math.min(q[0], x); q[1] = Math.min(q[1], y); q[2] = Math.max(q[2], x); q[3] = Math.max(q[3], y); q[4]++; }
+    const BY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    const edge = c => c === '.' || c === 'O';
+    const c = document.createElement('canvas'); c.width = W2; c.height = H2;
+    const ctx2 = c.getContext('2d'), img = ctx2.createImageData(W2, H2), d = img.data;
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+      const ch = fin[y][x]; if (ch === '.') continue;
+      let col = hx(pal[ch]);
+      if (ch !== 'O') {
+        const up = F(x, y - 1), lf = F(x - 1, y), dn = F(x, y + 1), rt = F(x + 1, y);
+        const dark = lum(col) < 0.18;
+        if (!dark) {
+          const q = bb[ch], big = q && q[4] >= 10;
+          if (big) {
+            const tx = (x - q[0]) / Math.max(1, q[2] - q[0]), ty = (y - q[1]) / Math.max(1, q[3] - q[1]);
+            const t = Math.min(.999, Math.max(0, tx * .45 + ty * .55 + (BY[y & 3][x & 3] / 16 - .5) * .16));
+            const k = Math.floor(t * 4); col = k === 0 ? mix(col, HI, .22) : k === 2 ? mix(col, SH, .18) : k === 3 ? mix(col, SH, .32) : col;
+          }
+          if (edge(up) && !edge(dn)) col = mix(col, HI, .22);
+          else if (edge(dn) || (edge(rt) && !edge(lf))) col = mix(col, SH, .22);
+        }
+        /* 눈: 어두운 1칸짜리 부위의 왼쪽 위에 반짝임 */
+        if (dark && (x & 1) === 0 && (y & 1) === 0 && ch !== 'O') {
+          const ox = x >> 1, oy = y >> 1, r0 = rows[oy] || '';
+          const solo = (r0[ox - 1] || '.') !== ch && (r0[ox + 1] || '.') !== ch;
+          if (solo && (ch === 'E' || ch === 'e')) col = [255, 255, 255];
+        }
+      }
+      const i = (y * W2 + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    ctx2.putImageData(img, 0, 0);
+    const wc = document.createElement('canvas'); wc.width = W2; wc.height = H2; const wx = wc.getContext('2d'); wx.drawImage(c, 0, 0);
+    wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, W2, H2);
+    c._hd = 2;
+    return { c, white: wc, w, h, hd: 2 };
+  };
+  const fromHand = (shape, pal) => {   /* 손질본: 24x? 원본 그대로 + 같은 팔레트 */
+    const rows = HDSPR[shape], w = Math.max(...rows.map(r => r.length)), h = rows.length;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+    rows.forEach((r, y) => { for (let i = 0; i < r.length; i++) { const col = pal[r[i]]; if (col) { x.fillStyle = col; x.fillRect(i, y, 1, 1); } } });
+    const wc = document.createElement('canvas'); wc.width = w; wc.height = h; const wx = wc.getContext('2d'); wx.drawImage(c, 0, 0);
+    wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, w, h);
+    c._hd = 2; return { c, white: wc, w: w / 2, h: h / 2, hd: 2 };
+  };
+  window.HD_MOB = hd;
+  const baseMobSpr = mobSprite;
+  mobSprite = id => {
+    const old = SPRITE_CACHE[id];
+    if (old && old.hd) return old;
+    const shape = MOB_SHAPE[id], rows = SPR[shape], pal = MOBPAL[id];
+    if (!rows || !pal) return baseMobSpr(id);
+    let n; try { n = HDSPR[shape] ? fromHand(shape, { O: OUT, ...pal }) : hd(rows, { O: OUT, ...pal }); } catch (e) { return baseMobSpr(id); }
+    if (old) { Object.assign(old, n); return old; }
+    return (SPRITE_CACHE[id] = n);
+  };
+  for (const k of Object.keys(SPRITE_CACHE)) if (MOBPAL[k] && MOB_SHAPE[k]) mobSprite(k);
+}
